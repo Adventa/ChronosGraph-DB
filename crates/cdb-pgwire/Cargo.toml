@@ -13,4 +13,5 @@ workspace = true
 cdb-types = { path = "../cdb-types" }
 cdb-identity = { path = "../cdb-identity" }
 cdb-sql = { path = "../cdb-sql" }
+cdb-audit = { path = "../cdb-audit" }
 getrandom = "0.3.4"

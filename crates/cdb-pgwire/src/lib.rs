@@ -572,6 +572,7 @@ impl From<io::Error> for Fail {
 fn simple_query<S: Read + Write>(
     c: &mut Conn<'_, S>,
     s: &mut Session<'_>,
+    au: &Audit<'_>,
     body: &[u8],
 ) -> Result<Flow, Fail> {
     let mut cur = Cursor(body);
@@ -581,6 +582,7 @@ fn simple_query<S: Read + Write>(
         c.msg(b'I', &[]);
         return Ok(Flow::ReadyNow);
     }
+    au.ddl(&sql)?;
     let r = s.execute(&sql)?;
     if !r.columns.is_empty() {
         c.msg(b'T', &row_description(&columns_of(&r), &[]));
@@ -724,6 +726,7 @@ fn describe<S: Read + Write>(
 fn execute<S: Read + Write>(
     c: &mut Conn<'_, S>,
     s: &mut Session<'_>,
+    au: &Audit<'_>,
     portals: &mut HashMap<String, Portal>,
     body: &[u8],
 ) -> Result<Flow, Fail> {
@@ -735,6 +738,7 @@ fn execute<S: Read + Write>(
         .get_mut(&name)
         .ok_or_else(|| Error::Sql("unknown portal".into()))?;
     if portal.result.is_none() {
+        au.ddl(&portal.sql)?;
         portal.result = Some(s.execute_with(&portal.sql, &portal.params)?);
     }
     let Some(result) = portal.result.as_ref() else {

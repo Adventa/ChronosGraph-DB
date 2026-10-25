@@ -5,7 +5,7 @@ Updated 2026-10-25. Nothing here is production qualified.
 ## Inputs
 The build package (`spec/`, `tools/verify_build_inputs.py`) was **not available** and the master prompt was truncated mid section 20.
 Working from the prompt text and the first SRS paste (74 of 360 IDs, sections 1-6.2). Register: `traceability/implementation.json`
-(partial IDs listed there; none complete).
+(partial IDs listed there; none complete). Workaround: `traceability/derived.json` (non-normative planning register) and `cdb-xtask import-srs` (see `docs/requirements-workaround.md`).
 
 ## Implemented
 | Crate | What exists |
@@ -19,12 +19,13 @@ Working from the prompt text and the first SRS paste (74 of 360 IDs, sections 1-
 | `cdb-identity` | users in tenant 0, PBKDF2, lockout, admin-only user management, SCRAM-SHA-256 server |
 | `cdb-pgwire` | PostgreSQL protocol subset (`docs/pgwire.md`): simple + extended query, text/binary, SQLSTATEs |
 | `cdb-server` | `chronosdb serve` / `gen-cert`: TCP + rustls TLS, connection limits, timeouts |
+| `cdb-xtask` | `import-srs` loads real CG-* requirements into the register; `report` counts by status and family |
 | `cdb-cli` | `chronosdbctl <dir> init-admin ...` / `--user NAME <cmd>` / `--dev-tenant N` |
 
 Decisions: ADR-0002 .. ADR-0006.
 
 ## Tests
-`cargo test --workspace` (2026-10-25): **84 passed, 0 failed**; `cargo clippy --workspace --all-targets` clean.
+`cargo test --workspace` (2026-10-25): **88 passed, 0 failed**; `cargo clippy --workspace --all-targets` clean.
 Interop: Rust `postgres` driver over TLS+SCRAM with binary params (automated, 6 tests: SQLSTATEs, transactions, tenant isolation, plaintext refusal, connection limit, malformed input);
 Node `pg` over TLS verified by hand (connect, parameters, aggregate alias, unique violation code).
 **not_run:** Python client, psql, ORM/migration tool, soak tests, fuzzing, real power loss, performance, TLS against a real CA chain.
