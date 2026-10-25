@@ -1,0 +1,16 @@
+[package]
+name = "cdb-pgwire"
+description = "PostgreSQL wire protocol 3.0 subset over cdb-sql"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cdb-types = { path = "../cdb-types" }
+cdb-identity = { path = "../cdb-identity" }
+cdb-sql = { path = "../cdb-sql" }
+getrandom = "0.3.4"

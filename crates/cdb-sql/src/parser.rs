@@ -148,6 +148,8 @@ pub struct SelectStmt {
     pub distinct: bool,
     /// Projection; `None` is `*`.
     pub items: Option<Vec<SelItem>>,
+    /// `AS` alias for each item (parallel to `items`).
+    pub aliases: Vec<Option<String>>,
     /// FROM table.
     pub from: String,
     /// FROM alias.
@@ -585,13 +587,22 @@ impl Parser<'_> {
 
     fn select(&mut self) -> Result<SelectStmt> {
         let distinct = self.eat_kw("distinct");
+        let mut aliases = Vec::new();
         let items = if self.eat_sym("*") {
             None
         } else {
-            let mut v = vec![self.sel_item()?];
-            while self.eat_sym(",") {
+            let mut v = Vec::new();
+            loop {
                 v.push(self.sel_item()?);
-                if v.len() > MAX_COLS {
+                aliases.push(if self.eat_kw("as") {
+                    Some(self.ident()?)
+                } else {
+                    None
+                });
+                if !self.eat_sym(",") {
+                    break;
+                }
+                if v.len() >= MAX_COLS {
                     return err("too many select items");
                 }
             }
@@ -679,6 +690,7 @@ impl Parser<'_> {
         Ok(SelectStmt {
             distinct,
             items,
+            aliases,
             from,
             alias,
             join,
@@ -773,11 +785,23 @@ impl Parser<'_> {
             let table = self.ident()?;
             let filter = self.where_clause()?;
             Stmt::Delete { table, filter }
-        } else if self.eat_kw("begin") {
+        } else if self.eat_kw("start") {
+            self.expect_kw("transaction")?;
             Stmt::Begin
-        } else if self.eat_kw("commit") {
+        } else if self.eat_kw("begin") {
+            if !self.eat_kw("transaction") {
+                self.eat_kw("work");
+            }
+            Stmt::Begin
+        } else if self.eat_kw("commit") || self.eat_kw("end") {
+            if !self.eat_kw("transaction") {
+                self.eat_kw("work");
+            }
             Stmt::Commit
-        } else if self.eat_kw("rollback") {
+        } else if self.eat_kw("rollback") || self.eat_kw("abort") {
+            if !self.eat_kw("transaction") {
+                self.eat_kw("work");
+            }
             Stmt::Rollback
         } else {
             return err("unsupported statement");
@@ -791,6 +815,21 @@ impl Parser<'_> {
         }
         Ok(stmt)
     }
+}
+
+/// Highest `$n` placeholder in `sql` (0 if none).
+pub fn param_count(sql: &str) -> Result<usize> {
+    if sql.len() > MAX_SQL {
+        return Err(Error::Limit("SQL statement too long"));
+    }
+    Ok(lex(sql)?
+        .iter()
+        .filter_map(|t| match t {
+            Tok::Param(n) => Some(*n),
+            _ => None,
+        })
+        .max()
+        .unwrap_or(0))
 }
 
 /// Parse exactly one statement without parameters.
@@ -919,6 +958,14 @@ mod tests {
     #[test]
     fn transaction_and_explain_statements() {
         assert_eq!(parse("begin").unwrap(), Stmt::Begin);
+        assert_eq!(parse("START TRANSACTION").unwrap(), Stmt::Begin);
+        assert_eq!(parse("begin work;").unwrap(), Stmt::Begin);
+        assert_eq!(parse("end").unwrap(), Stmt::Commit);
+        assert_eq!(parse("abort transaction").unwrap(), Stmt::Rollback);
+        assert!(
+            parse("start").is_err(),
+            "START must be followed by TRANSACTION"
+        );
         assert_eq!(parse("COMMIT;").unwrap(), Stmt::Commit);
         assert_eq!(parse("rollback").unwrap(), Stmt::Rollback);
         assert!(matches!(

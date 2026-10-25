@@ -35,6 +35,8 @@ type Versions = Vec<(u64, Option<Vec<u8>>)>;
 
 struct Inner {
     dir: PathBuf,
+    /// Held for the life of the store: one process per data directory.
+    _lock: std::fs::File,
     wal: FileWal,
     data: BTreeMap<RawKey, Versions>,
     seq: u64,
@@ -43,6 +45,24 @@ struct Inner {
 /// The store.
 pub struct Store {
     inner: Mutex<Inner>,
+}
+
+/// Take the exclusive advisory lock that keeps a second process from opening
+/// (and corrupting) the same data directory.
+fn lock_dir(dir: &Path) -> Result<std::fs::File> {
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(dir.join("LOCK"))?;
+    file.try_lock().map_err(|e| match e {
+        std::fs::TryLockError::WouldBlock => {
+            Error::Io("data directory is in use by another process".into())
+        }
+        std::fs::TryLockError::Error(e) => e.into(),
+    })?;
+    Ok(file)
 }
 
 fn visible(versions: &Versions, seq: u64) -> Option<&Vec<u8>> {
@@ -147,6 +167,7 @@ impl Store {
 
     fn open_impl(dir: &Path, wal_file: Option<Box<dyn cdb_wal::WalFile>>) -> Result<Store> {
         std::fs::create_dir_all(dir)?;
+        let lock = lock_dir(dir)?;
         checkpoint::remove_stale_tmp(dir)?;
         let mut data: BTreeMap<RawKey, Versions> = BTreeMap::new();
         let mut seq = 0u64;
@@ -182,6 +203,7 @@ impl Store {
         Ok(Store {
             inner: Mutex::new(Inner {
                 dir: dir.to_path_buf(),
+                _lock: lock,
                 wal,
                 data,
                 seq,
@@ -901,5 +923,22 @@ mod interactive_tests {
         let r = s.begin(&me(), Duration::from_millis(50));
         assert!(matches!(r, Err(Error::Limit(_))));
         assert!(start.elapsed() < Duration::from_secs(5));
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod lock_tests {
+    use super::*;
+
+    #[test]
+    fn second_open_of_the_same_directory_is_refused_until_the_first_closes() {
+        let d = std::env::temp_dir().join(format!("cdb-lock-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let first = Store::open(&d).unwrap();
+        let second = Store::open(&d);
+        assert!(matches!(second, Err(Error::Io(m)) if m.contains("in use")));
+        drop(first);
+        assert!(Store::open(&d).is_ok());
     }
 }

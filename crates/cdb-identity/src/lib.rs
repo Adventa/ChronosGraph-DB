@@ -22,14 +22,19 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use subtle::ConstantTimeEq;
 
+mod scram;
+pub use scram::ScramServer;
+
 /// Maximum number of users.
 pub const MAX_USERS: usize = 10_000;
 /// Minimum password length in bytes.
 pub const MIN_PASSWORD: usize = 12;
 /// Maximum password length in bytes.
 pub const MAX_PASSWORD: usize = 256;
-/// Default PBKDF2 iteration count (OWASP 2023 guidance for HMAC-SHA256).
-pub const DEFAULT_ITERATIONS: u32 = 600_000;
+/// Default PBKDF2 iteration count. OWASP 2023 suggests 600,000 for HMAC-SHA256, but
+/// SCRAM clients cap what they accept (node-postgres refuses above 100,000), so the
+/// default is the highest value the tested JavaScript client interoperates with.
+pub const DEFAULT_ITERATIONS: u32 = 100_000;
 /// Failed attempts before a username is locked out.
 const MAX_FAILURES: u32 = 5;
 /// Lockout duration after too many failures.

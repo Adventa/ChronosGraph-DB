@@ -14,8 +14,8 @@
 mod parser;
 
 pub use parser::{
-    parse, parse_with, AggFn, ColDef, Cond, HavingCond, JoinClause, Op, SelItem, SelectStmt, Stmt,
-    Ty, MAX_COLS, MAX_INSERT_ROWS, MAX_SQL,
+    param_count, parse, parse_with, AggFn, ColDef, Cond, HavingCond, JoinClause, Op, SelItem,
+    SelectStmt, Stmt, Ty, MAX_COLS, MAX_INSERT_ROWS, MAX_SQL,
 };
 
 use cdb_auth::Principal;
@@ -50,6 +50,9 @@ pub enum Value {
     Text(String),
     /// Boolean.
     Bool(bool),
+    /// Text parameter of unknown type (from the PostgreSQL protocol); coerced to
+    /// the column type where it is used, never stored as is.
+    Untyped(String),
 }
 
 impl fmt::Display for Value {
@@ -57,7 +60,7 @@ impl fmt::Display for Value {
         match self {
             Value::Null => write!(f, "NULL"),
             Value::Int(i) => write!(f, "{i}"),
-            Value::Text(s) => write!(f, "{s}"),
+            Value::Text(s) | Value::Untyped(s) => write!(f, "{s}"),
             Value::Bool(b) => write!(f, "{b}"),
         }
     }
@@ -81,6 +84,9 @@ fn cmp_values(a: &Value, b: &Value) -> Ordering {
         (Value::Null, Value::Null) => Ordering::Equal,
         (Value::Null, _) => Ordering::Less,
         (_, Value::Null) => Ordering::Greater,
+        (Value::Untyped(x), Value::Untyped(y)) => x.as_bytes().cmp(y.as_bytes()),
+        (Value::Untyped(_), _) => Ordering::Less,
+        (_, Value::Untyped(_)) => Ordering::Greater,
         (Value::Int(x), Value::Int(y)) => x.cmp(y),
         (Value::Text(x), Value::Text(y)) => x.as_bytes().cmp(y.as_bytes()),
         (Value::Bool(x), Value::Bool(y)) => x.cmp(y),
@@ -101,6 +107,10 @@ pub struct QueryResult {
     pub rows: Vec<Vec<Value>>,
     /// Rows inserted, updated or deleted.
     pub affected: u64,
+    /// Type of each column in `columns` (empty for statements without rows).
+    pub types: Vec<Ty>,
+    /// Command tag such as `SELECT` or `INSERT` (as in a PostgreSQL CommandComplete).
+    pub tag: &'static str,
 }
 
 #[derive(Debug, Clone)]
@@ -314,7 +324,7 @@ fn encode_row(values: &[Value]) -> Vec<u8> {
                 out.push(1);
                 out.extend_from_slice(&i.to_le_bytes());
             }
-            Value::Text(s) => {
+            Value::Text(s) | Value::Untyped(s) => {
                 out.push(2);
                 out.extend_from_slice(&(s.len() as u32).to_le_bytes());
                 out.extend_from_slice(s.as_bytes());
@@ -416,14 +426,12 @@ fn bucket_get(r: &impl Reader, key: u64) -> Result<Vec<i64>> {
     if bytes.len() % 8 != 0 {
         return Err(Error::Corruption("bad index bucket"));
     }
-    bytes
-        .chunks_exact(8)
-        .map(|c| {
-            <[u8; 8]>::try_from(c)
-                .map(i64::from_le_bytes)
-                .map_err(|_| Error::Corruption("bad index bucket"))
-        })
-        .collect()
+    Ok(bytes
+        .as_chunks::<8>()
+        .0
+        .iter()
+        .map(|c| i64::from_le_bytes(*c))
+        .collect())
 }
 
 fn bucket_put(tx: &mut Tx<'_>, key: u64, pks: &[i64]) -> Result<()> {
@@ -751,6 +759,25 @@ fn source_rows(r: &impl Reader, s: &SelectStmt) -> Result<(Vec<SrcCol>, Vec<Vec<
 }
 
 fn select(r: &impl Reader, s: &SelectStmt) -> Result<(QueryResult, String)> {
+    let aliased;
+    let s = match (&s.order, &s.items) {
+        (Some((SelItem::Col(name), desc)), Some(items)) if !name.contains('.') => {
+            match s
+                .aliases
+                .iter()
+                .position(|a| a.as_deref() == Some(name.as_str()))
+            {
+                Some(i) => {
+                    let mut c = s.clone();
+                    c.order = items.get(i).map(|it| (it.clone(), *desc));
+                    aliased = c;
+                    &aliased
+                }
+                None => s,
+            }
+        }
+        _ => s,
+    };
     let (cols, rows, plan) = source_rows(r, s)?;
     let checks = compile_conds(&cols, &s.filter)?;
     let rows: Vec<Vec<Value>> = rows
@@ -769,7 +796,7 @@ fn select(r: &impl Reader, s: &SelectStmt) -> Result<(QueryResult, String)> {
         .iter()
         .map(|i| resolve_item(&cols, i))
         .collect::<Result<Vec<_>>>()?;
-    let names: Vec<String> = items.iter().map(SelItem::name).collect();
+    let names: Vec<String> = output_names(&items, &s.aliases);
     let aggregated = !s.group_by.is_empty()
         || !s.having.is_empty()
         || ritems.iter().any(|i| matches!(i, RItem::Agg(..)));
@@ -825,9 +852,147 @@ fn select(r: &impl Reader, s: &SelectStmt) -> Result<(QueryResult, String)> {
             columns: names,
             rows: out_rows,
             affected: 0,
+            tag: "SELECT",
+            types: ritems.iter().map(|i| item_ty(&cols, i)).collect(),
         },
         plan,
     ))
+}
+
+fn output_names(items: &[SelItem], aliases: &[Option<String>]) -> Vec<String> {
+    items
+        .iter()
+        .enumerate()
+        .map(|(i, it)| {
+            aliases
+                .get(i)
+                .cloned()
+                .flatten()
+                .unwrap_or_else(|| it.name())
+        })
+        .collect()
+}
+
+fn item_ty(cols: &[SrcCol], it: &RItem) -> Ty {
+    match it {
+        RItem::Col(i) | RItem::Agg(AggFn::Min | AggFn::Max, Some(i)) => {
+            cols.get(*i).map_or(Ty::Text, |c| c.ty)
+        }
+        RItem::Agg(..) => Ty::Int,
+    }
+}
+
+/// Output column names and types of a SELECT without reading any rows.
+fn describe_select(r: &impl Reader, s: &SelectStmt) -> Result<(Vec<String>, Vec<Ty>)> {
+    let t1 = find_table(r, &s.from)?;
+    let a1 = s.alias.clone().unwrap_or_else(|| t1.name.clone());
+    let mut cols = t1.src_cols(&a1);
+    if let Some(j) = &s.join {
+        let t2 = find_table(r, &j.table)?;
+        cols.extend(t2.src_cols(&j.alias.clone().unwrap_or_else(|| t2.name.clone())));
+    }
+    let items: Vec<SelItem> = match &s.items {
+        Some(v) => v.clone(),
+        None => cols
+            .iter()
+            .map(|c| SelItem::Col(format!("{}.{}", c.alias, c.name)))
+            .collect(),
+    };
+    let ritems = items
+        .iter()
+        .map(|i| resolve_item(&cols, i))
+        .collect::<Result<Vec<_>>>()?;
+    Ok((
+        output_names(&items, &s.aliases),
+        ritems.iter().map(|i| item_ty(&cols, i)).collect(),
+    ))
+}
+
+fn mark_param(types: &mut [Ty], v: &Value, ty: Ty) {
+    if let Value::Untyped(s) = v {
+        if let Some(slot) = s
+            .parse::<usize>()
+            .ok()
+            .and_then(|k| k.checked_sub(1))
+            .and_then(|k| types.get_mut(k))
+        {
+            *slot = ty;
+        }
+    }
+}
+
+fn select_cols(r: &impl Reader, s: &SelectStmt) -> Result<Vec<SrcCol>> {
+    let t1 = find_table(r, &s.from)?;
+    let mut cols = t1.src_cols(&s.alias.clone().unwrap_or_else(|| t1.name.clone()));
+    if let Some(j) = &s.join {
+        let t2 = find_table(r, &j.table)?;
+        cols.extend(t2.src_cols(&j.alias.clone().unwrap_or_else(|| t2.name.clone())));
+    }
+    Ok(cols)
+}
+
+/// Describe `stmt` (parsed with numbered `Untyped` placeholders): result columns
+/// and the type each `$n` takes from the column it is compared with or stored in.
+fn describe_stmt(r: &impl Reader, stmt: &Stmt, n: usize) -> Result<Description> {
+    let mut types = vec![Ty::Text; n];
+    let mut columns = Vec::new();
+    let mark_conds = |types: &mut [Ty], cols: &[SrcCol], conds: &[Cond]| -> Result<()> {
+        for c in conds {
+            let i = resolve(cols, &c.col)?;
+            if let Some(sc) = cols.get(i) {
+                mark_param(types, &c.lit, sc.ty);
+            }
+        }
+        Ok(())
+    };
+    match stmt {
+        Stmt::Select(s) => {
+            let (names, tys) = describe_select(r, s)?;
+            columns = names.into_iter().zip(tys).collect();
+            let cols = select_cols(r, s)?;
+            mark_conds(&mut types, &cols, &s.filter)?;
+            for h in &s.having {
+                let ty = item_ty(&cols, &resolve_item(&cols, &h.item)?);
+                mark_param(&mut types, &h.lit, ty);
+            }
+        }
+        Stmt::Explain(_) => columns.push(("plan".to_string(), Ty::Text)),
+        Stmt::Insert { table, cols, rows } => {
+            let t = find_table(r, table)?;
+            let targets: Vec<usize> = match cols {
+                None => (0..t.cols.len()).collect(),
+                Some(names) => names
+                    .iter()
+                    .map(|n| t.col_index(n))
+                    .collect::<Result<_>>()?,
+            };
+            for row in rows {
+                for (i, v) in targets.iter().zip(row) {
+                    if let Some(c) = t.cols.get(*i) {
+                        mark_param(&mut types, v, c.ty);
+                    }
+                }
+            }
+        }
+        Stmt::Update { table, set, filter } => {
+            let t = find_table(r, table)?;
+            for (name, v) in set {
+                let ty = t.cols.get(t.col_index(name)?).map_or(Ty::Text, |c| c.ty);
+                mark_param(&mut types, v, ty);
+            }
+            mark_conds(&mut types, &t.src_cols(&t.name), filter)?;
+        }
+        Stmt::Delete { table, filter } => {
+            let t = find_table(r, table)?;
+            mark_conds(&mut types, &t.src_cols(&t.name), filter)?;
+        }
+        _ => {}
+    }
+    Ok(Description {
+        param_count: n,
+        param_types: types,
+        columns,
+    })
 }
 
 fn aggregate(
@@ -1110,6 +1275,9 @@ fn insert(
                 *slot = v;
             }
         }
+        for (slot, col) in row.iter_mut().zip(&t.cols) {
+            *slot = coerce(slot, col.ty)?;
+        }
         check_row(&t, &row)?;
         let pk = pk_of(&t, &row)?;
         let id = t.row_id(pk)?;
@@ -1132,7 +1300,8 @@ fn update(tx: &mut Tx<'_>, table: &str, set: &[(String, Value)], filter: &[Cond]
             if i == t.pk {
                 return sql_err("updating the primary key is not supported");
             }
-            Ok((i, v.clone()))
+            let ty = t.cols.get(i).map_or(Ty::Text, |c| c.ty);
+            Ok((i, coerce(v, ty)?))
         })
         .collect::<Result<Vec<_>>>()?;
     let mut n = 0;
@@ -1179,25 +1348,43 @@ fn explain_result(plan: String) -> QueryResult {
         columns: vec!["plan".into()],
         rows: vec![vec![Value::Text(plan)]],
         affected: 0,
+        types: vec![Ty::Text],
+        tag: "EXPLAIN",
     }
 }
 
 /// Execute a non-transaction-control statement inside a transaction.
+fn tagged(mut r: QueryResult, tag: &'static str) -> QueryResult {
+    r.tag = tag;
+    r
+}
+
 fn apply(tx: &mut Tx<'_>, stmt: Stmt) -> Result<QueryResult> {
     match stmt {
-        Stmt::Select(s) => select(tx, &s).map(|(r, _)| r),
-        Stmt::Explain(s) => select(tx, &s).map(|(_, plan)| explain_result(plan)),
-        Stmt::CreateTable { name, cols } => create_table(tx, name, cols).map(affected),
+        Stmt::Select(s) => select(tx, &s).map(|(r, _)| tagged(r, "SELECT")),
+        Stmt::Explain(s) => select(tx, &s).map(|(_, plan)| tagged(explain_result(plan), "EXPLAIN")),
+        Stmt::CreateTable { name, cols } => {
+            create_table(tx, name, cols).map(|n| tagged(affected(n), "CREATE TABLE"))
+        }
         Stmt::CreateIndex {
             name,
             table,
             col,
             unique,
-        } => create_index(tx, &name, &table, &col, unique).map(affected),
-        Stmt::DropTable { name } => drop_table(tx, &name).map(affected),
-        Stmt::Insert { table, cols, rows } => insert(tx, &table, cols, rows).map(affected),
-        Stmt::Update { table, set, filter } => update(tx, &table, &set, &filter).map(affected),
-        Stmt::Delete { table, filter } => delete(tx, &table, &filter).map(affected),
+        } => create_index(tx, &name, &table, &col, unique)
+            .map(|n| tagged(affected(n), "CREATE INDEX")),
+        Stmt::DropTable { name } => {
+            drop_table(tx, &name).map(|n| tagged(affected(n), "DROP TABLE"))
+        }
+        Stmt::Insert { table, cols, rows } => {
+            insert(tx, &table, cols, rows).map(|n| tagged(affected(n), "INSERT"))
+        }
+        Stmt::Update { table, set, filter } => {
+            update(tx, &table, &set, &filter).map(|n| tagged(affected(n), "UPDATE"))
+        }
+        Stmt::Delete { table, filter } => {
+            delete(tx, &table, &filter).map(|n| tagged(affected(n), "DELETE"))
+        }
         Stmt::Begin | Stmt::Commit | Stmt::Rollback => {
             sql_err("transaction control is only available through a session")
         }
@@ -1268,6 +1455,17 @@ fn run_autocommit(store: &Store, p: &Principal, stmt: Stmt) -> Result<QueryResul
     }
 }
 
+/// Statement metadata for prepared-statement style clients.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Description {
+    /// Highest `$n` placeholder used.
+    pub param_count: usize,
+    /// Type of each `$n` placeholder, inferred from context (text when unknown).
+    pub param_types: Vec<Ty>,
+    /// Result columns (empty for statements that return no rows).
+    pub columns: Vec<(String, Ty)>,
+}
+
 /// A connection-like handle. Without BEGIN each statement autocommits; after
 /// BEGIN statements share one transaction that holds the store's write gate
 /// until COMMIT, ROLLBACK or drop (see `Store::begin` for the lifetime bound).
@@ -1280,6 +1478,21 @@ pub struct Session<'a> {
 }
 
 impl Session<'_> {
+    /// Parameter types, parameter count and result columns of a statement,
+    /// without running it.
+    pub fn describe(&mut self, sql: &str) -> Result<Description> {
+        let n = param_count(sql)?;
+        let placeholders: Vec<Value> = (1..=n).map(|i| Value::Untyped(i.to_string())).collect();
+        let stmt = parse_with(sql, &placeholders)?;
+        match self.tx.as_mut() {
+            Some(tx) => tx.with(|t| describe_stmt(t, &stmt, n)),
+            None => {
+                let snap = self.store.snapshot(&self.principal)?;
+                describe_stmt(&snap, &stmt, n)
+            }
+        }
+    }
+
     /// True between BEGIN and COMMIT/ROLLBACK.
     pub fn in_transaction(&self) -> bool {
         self.tx.is_some()
@@ -1298,21 +1511,21 @@ impl Session<'_> {
                     return sql_err("a transaction is already open");
                 }
                 self.tx = Some(self.store.begin(&self.principal, BEGIN_WAIT)?);
-                Ok(QueryResult::default())
+                Ok(tagged(QueryResult::default(), "BEGIN"))
             }
             Stmt::Commit => {
                 let Some(tx) = self.tx.take() else {
                     return sql_err("no transaction is open");
                 };
                 tx.commit()?;
-                Ok(QueryResult::default())
+                Ok(tagged(QueryResult::default(), "COMMIT"))
             }
             Stmt::Rollback => {
                 let Some(tx) = self.tx.take() else {
                     return sql_err("no transaction is open");
                 };
                 tx.rollback();
-                Ok(QueryResult::default())
+                Ok(tagged(QueryResult::default(), "ROLLBACK"))
             }
             stmt => match self.tx.as_mut() {
                 Some(tx) => tx.with(|t| apply(t, stmt)),
@@ -1835,5 +2048,180 @@ mod tests {
         drop(e);
         let e = Engine::open(&d).unwrap();
         assert_eq!(rows(&e, "select count(*) from k"), vec![vec![int(2)]]);
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+mod pg_support_tests {
+    use super::*;
+
+    fn engine(name: &str) -> Engine {
+        let d = std::env::temp_dir().join(format!("cdb-sql-pg-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        Engine::open(&d).unwrap()
+    }
+
+    fn untyped(s: &str) -> Value {
+        Value::Untyped(s.into())
+    }
+
+    #[test]
+    fn untyped_parameters_are_coerced_to_column_types() {
+        let e = engine("coerce");
+        let me = Principal::new(TenantId(1));
+        e.execute(
+            &me,
+            "create table t (id int primary key, name text, ok bool)",
+        )
+        .unwrap();
+        e.execute(&me, "create index tn on t (name)").unwrap();
+        // The text '42' goes into an INT column as 42 and into a TEXT column as text.
+        e.execute_with(
+            &me,
+            "insert into t values ($1, $2, $3)",
+            &[untyped("7"), untyped("42"), untyped("t")],
+        )
+        .unwrap();
+        let r = e
+            .execute_with(
+                &me,
+                "select id, name, ok from t where id = $1",
+                &[untyped("7")],
+            )
+            .unwrap();
+        assert_eq!(
+            r.rows,
+            vec![vec![
+                Value::Int(7),
+                Value::Text("42".into()),
+                Value::Bool(true)
+            ]]
+        );
+        let r = e
+            .execute_with(&me, "select id from t where name = $1", &[untyped("42")])
+            .unwrap();
+        assert_eq!(r.rows.len(), 1, "index lookup with a coerced parameter");
+        e.execute_with(
+            &me,
+            "update t set name = $1 where id = $2",
+            &[untyped("x"), untyped("7")],
+        )
+        .unwrap();
+        let r = e
+            .execute_with(
+                &me,
+                "select count(*) from t group by ok having count(*) = $1",
+                &[untyped("1")],
+            )
+            .unwrap();
+        assert_eq!(r.rows.len(), 1);
+        for (sql, p) in [
+            ("insert into t values ($1, 'a', true)", "abc"),
+            ("select * from t where id = $1", "1.5"),
+            ("insert into t values (9, 'a', $1)", "maybe"),
+        ] {
+            let err = e
+                .execute_with(&me, sql, &[untyped(p)])
+                .unwrap_err()
+                .to_string();
+            assert!(
+                !err.contains(p),
+                "error must not echo parameter contents: {err}"
+            );
+        }
+    }
+
+    #[test]
+    fn describe_reports_parameters_columns_and_types() {
+        let e = engine("describe");
+        let me = Principal::new(TenantId(1));
+        e.execute(
+            &me,
+            "create table t (id int primary key, name text, ok bool)",
+        )
+        .unwrap();
+        let mut s = e.session(&me).unwrap();
+        let d = s
+            .describe(
+                "select id, name, count(*) from t where ok = $1 and id > $2 group by id, name",
+            )
+            .unwrap();
+        assert_eq!(d.param_count, 2);
+        assert_eq!(
+            d.columns,
+            vec![
+                ("id".into(), Ty::Int),
+                ("name".into(), Ty::Text),
+                ("count(*)".into(), Ty::Int)
+            ]
+        );
+        assert_eq!(
+            s.describe("insert into t values (1,'a',true)").unwrap(),
+            Description::default()
+        );
+        assert!(s.describe("select nope from t").is_err());
+    }
+
+    #[test]
+    fn results_carry_types_and_command_tags() {
+        let e = engine("tags");
+        let me = Principal::new(TenantId(1));
+        assert_eq!(
+            e.execute(&me, "create table t (id int primary key, ok bool)")
+                .unwrap()
+                .tag,
+            "CREATE TABLE"
+        );
+        assert_eq!(
+            e.execute(&me, "insert into t values (1,true)").unwrap().tag,
+            "INSERT"
+        );
+        let r = e.execute(&me, "select ok, id from t").unwrap();
+        assert_eq!((r.tag, r.types), ("SELECT", vec![Ty::Bool, Ty::Int]));
+        assert_eq!(e.execute(&me, "delete from t").unwrap().tag, "DELETE");
+        let mut s = e.session(&me).unwrap();
+        assert_eq!(s.execute("begin").unwrap().tag, "BEGIN");
+        assert_eq!(s.execute("rollback").unwrap().tag, "ROLLBACK");
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+mod alias_tests {
+    use super::*;
+
+    #[test]
+    fn output_aliases_rename_columns_and_work_in_order_by() {
+        let d = std::env::temp_dir().join(format!("cdb-sql-alias-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let e = Engine::open(&d).unwrap();
+        let me = Principal::new(TenantId(1));
+        e.execute(&me, "create table t (id int primary key, g text)")
+            .unwrap();
+        e.execute(&me, "insert into t values (1,'a'),(2,'a'),(3,'b')")
+            .unwrap();
+        let r = e
+            .execute(
+                &me,
+                "select g as grp, count(*) as n from t group by g order by n desc",
+            )
+            .unwrap();
+        assert_eq!(r.columns, vec!["grp", "n"]);
+        assert_eq!(r.rows[0], vec![Value::Text("a".into()), Value::Int(2)]);
+        let r = e
+            .execute(&me, "select id as k from t order by k desc limit 1")
+            .unwrap();
+        assert_eq!(
+            (r.columns, r.rows),
+            (vec!["k".to_string()], vec![vec![Value::Int(3)]])
+        );
+        let mut s = e.session(&me).unwrap();
+        assert_eq!(
+            s.describe("select count(*) as total from t")
+                .unwrap()
+                .columns,
+            vec![("total".into(), Ty::Int)]
+        );
     }
 }

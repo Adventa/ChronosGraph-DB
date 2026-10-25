@@ -1,0 +1,30 @@
+[package]
+name = "cdb-server"
+description = "ChronosDB network server (TLS + PostgreSQL protocol subset)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "cdb_server"
+path = "src/lib.rs"
+
+[[bin]]
+name = "chronosdb"
+path = "src/main.rs"
+
+[dependencies]
+cdb-types = { path = "../cdb-types" }
+cdb-identity = { path = "../cdb-identity" }
+cdb-sql = { path = "../cdb-sql" }
+cdb-pgwire = { path = "../cdb-pgwire" }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rcgen = "0.14.10"
+
+[dev-dependencies]
+postgres = "0.19.14"
+tokio-postgres-rustls = "0.14.0"
