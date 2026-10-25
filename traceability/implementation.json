@@ -1,76 +1,3430 @@
-{"note":"Only 74 of 360 IDs were supplied; normative text not imported.","requirements":[
-{"id":"CG-GOV-001","srs_section":"1","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-GOV-002","srs_section":"1","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-GOV-003","srs_section":"1","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-SCP-001","srs_section":"3","status":"partial","modules":["cdb-codec","cdb-auth","cdb-storage"],"tests":["cdb-storage::tenants_are_isolated","cdb-auth::denies_cross_tenant"],"limitations":"tests pass (2026-10-25); no authentication"},
-{"id":"CG-SCP-002","srs_section":"3","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-SCP-003","srs_section":"3","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-SCP-004","srs_section":"3","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-SCP-005","srs_section":"3","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-GEN-001","srs_section":"4","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-GEN-002","srs_section":"4","status":"partial","modules":["cdb-sql"],"tests":["cdb-sql::tests"],"limitations":"no ALTER, no upsert, no CHECK/DEFAULT"},
-{"id":"CG-GEN-003","srs_section":"4","status":"partial","modules":["cdb-sql"],"tests":["cdb-sql::tests::constraints_are_enforced_atomically;unique_constraints"],"limitations":"PK, NOT NULL, UNIQUE only; no CHECK, FK, DEFAULT, composite keys"},
-{"id":"CG-GEN-004","srs_section":"4","status":"partial","modules":["cdb-sql"],"tests":["cdb-sql::tests::aggregates_group_by_having;inner_and_left_joins"],"limitations":"single equi-join, COUNT/SUM/MIN/MAX only (no AVG), no subqueries"},
-{"id":"CG-GEN-005","srs_section":"4","status":"partial","modules":["cdb-sql"],"tests":["cdb-sql::tests::indexes_speed_lookups_and_stay_consistent"],"limitations":"equality hash indexes only; no range/composite; EXPLAIN is one line"},
-{"id":"CG-GEN-006","srs_section":"4","status":"partial","modules":["cdb-sql"],"tests":["cdb-sql::tests::parameters_are_values_not_syntax"],"limitations":"parameters yes; no views, no prepared-statement handles, no catalog introspection"},
-{"id":"CG-GEN-007","srs_section":"4","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-GEN-008","srs_section":"4","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-GEN-009","srs_section":"4","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-GEN-010","srs_section":"4","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-GEN-011","srs_section":"4","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-GEN-012","srs_section":"4","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-GEN-013","srs_section":"4","status":"partial","modules":["cdb-pgwire;cdb-server"],"tests":["cdb-server::tests::pg (Rust driver); node pg manual"],"limitations":"Python, psql and ORM workflow not run"},
-{"id":"CG-GEN-014","srs_section":"4","status":"partial","modules":["cdb-server;cdb-sql"],"tests":["cdb-server::tests::pg"],"limitations":"no pooler contract tests; each connection is its own session"},
-{"id":"CG-GEN-015","srs_section":"4","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-GEN-016","srs_section":"4","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-GEN-017","srs_section":"4","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-GEN-018","srs_section":"4","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-GEN-019","srs_section":"4","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-GEN-020","srs_section":"4","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-SET-001","srs_section":"5","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-SET-002","srs_section":"5","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-SET-003","srs_section":"5","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-SET-004","srs_section":"5","status":"partial","modules":["cdb-server;cdb-identity"],"tests":["cdb-server::tests::pg::plaintext_is_refused_when_tls_is_configured"],"limitations":"TLS required by default, loopback-only plaintext, SCRAM; no admin MFA, no artifact signature verification, no FIPS"},
-{"id":"CG-SET-005","srs_section":"5","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-SET-006","srs_section":"5","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-SET-007","srs_section":"5","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-SET-008","srs_section":"5","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-SET-009","srs_section":"5","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-SET-010","srs_section":"5","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-SET-011","srs_section":"5","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-SET-012","srs_section":"5","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-SET-013","srs_section":"5","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-SET-014","srs_section":"5","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-SET-015","srs_section":"5","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-SET-016","srs_section":"5","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-SET-017","srs_section":"5","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-SET-018","srs_section":"5","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-ASS-001","srs_section":"6.1","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-ASS-002","srs_section":"6.1","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-ASS-003","srs_section":"6.1","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-ASS-004","srs_section":"6.1","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-ASS-005","srs_section":"6.1","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-ASS-006","srs_section":"6.1","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-ASS-007","srs_section":"6.1","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-ASS-008","srs_section":"6.1","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-ASS-009","srs_section":"6.1","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-ASS-010","srs_section":"6.1","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-ASS-011","srs_section":"6.1","status":"partial","modules":["cdb-wal;cdb-storage"],"tests":["fault_tests"],"limitations":"fault injection only; no fuzzing, property tests or concurrency exploration yet"},
-{"id":"CG-ASS-012","srs_section":"6.1","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-ASS-013","srs_section":"6.1","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-ASS-014","srs_section":"6.1","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-ASS-015","srs_section":"6.1","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-ASS-016","srs_section":"6.1","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-DOD-001","srs_section":"6.2","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-DOD-002","srs_section":"6.2","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-DOD-003","srs_section":"6.2","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-DOD-004","srs_section":"6.2","status":"partial","modules":["cdb-identity"],"tests":["cdb-identity::tests"],"limitations":"authentication + admin separation only; no MFA, no break-glass, no RBAC beyond admin flag"},
-{"id":"CG-DOD-005","srs_section":"6.2","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-DOD-006","srs_section":"6.2","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-DOD-007","srs_section":"6.2","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-DOD-008","srs_section":"6.2","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-DOD-009","srs_section":"6.2","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-DOD-010","srs_section":"6.2","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-DOD-011","srs_section":"6.2","status":"not_started","modules":[],"tests":[],"limitations":""},
-{"id":"CG-DOD-012","srs_section":"6.2","status":"not_started","modules":[],"tests":[],"limitations":""}]}
-
+{
+  "note": "360 requirements registered; the SRS header claims 360.",
+  "requirements": [
+    {
+      "id": "CG-AIR-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "24",
+      "status": "not_started",
+      "tests": [],
+      "text": "R1 shall establish the critical-core Level A assurance objective mapping and lifecycle evidence required by CG-ASS. An A1 installation shall additionally perform system allocation and safety assessment establishing failure effects, required software level, platform and operational use. The approval basis shall be agreed within the actual certification program. [S01]"
+    },
+    {
+      "id": "CG-AIR-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "24",
+      "status": "not_started",
+      "tests": [],
+      "text": "R1 assurance planning shall define traceability, verification independence, structural coverage including MC/DC for the allocated critical core, configuration management, quality assurance, tool assessment and problem reporting. A1 shall supplement these artifacts with installation-specific evidence rather than begin those engineering activities for the first time."
+    },
+    {
+      "id": "CG-AIR-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "24",
+      "status": "not_started",
+      "tests": [],
+      "text": "Mandatory R1 proof artifacts shall name the exact property, code revision, assumptions, environment model and bounds. Kani harnesses shall document input and loop coverage and nonvacuity checks. A1 shall evaluate their adequacy for the actual assurance objective; a bounded proof shall not be represented as proof of the entire installation. [S16]"
+    },
+    {
+      "id": "CG-AIR-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "24",
+      "status": "not_started",
+      "tests": [],
+      "text": "Any ARINC 429, MIL-STD-1553, RTOS, hardware driver or qualified toolchain integration shall have a separate interface and assurance package. Interface names alone shall not establish compliance."
+    },
+    {
+      "id": "CG-API-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "14.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "The API shall publish machine-readable request and response schemas, compatibility policy, authentication, maximum sizes and examples. Unknown required fields and unsupported versions shall produce deterministic errors."
+    },
+    {
+      "id": "CG-API-002",
+      "limitations": "integers are i64 over pg text/binary; no HTTP/JSON API yet",
+      "modules": [
+        "cdb-sql",
+        "cdb-pgwire"
+      ],
+      "srs_section": "14.1",
+      "status": "partial",
+      "tests": [
+        "pg tests"
+      ],
+      "text": "JSON or other text encoding shall preserve integer and decimal values without client floating-point rounding. Large identifiers, commit counters and exact decimal values shall use documented lossless representations."
+    },
+    {
+      "id": "CG-API-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "14.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "Every error shall include a stable product code, request reference and retry classification. Details shall be redacted for unauthorized objects. PostgreSQL adapters shall publish their explicit mapping to protocol error fields."
+    },
+    {
+      "id": "CG-API-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "14.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "Cancellation shall distinguish cancelling execution, requesting a background job to stop and reversing a committed business operation. A cancel response shall not imply that a previously committed write was undone."
+    },
+    {
+      "id": "CG-API-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "14.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "A tool or MCP adapter shall expose narrowly scoped query and data-access tools by default, with optional retrieval tools when AI1 is enabled. Mutating tools shall require independent capabilities, a bounded schema and the same idempotency and audit rules as other callers."
+    },
+    {
+      "id": "CG-API-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "14.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "Background jobs shall have durable state transitions, bounded retries, tenant quotas and restart recovery. Repeated delivery shall not create duplicate publication, export or backup activation."
+    },
+    {
+      "id": "CG-ARC-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "8",
+      "status": "not_started",
+      "tests": [],
+      "text": "Protocol adapters shall invoke a shared authorization and execution API. No adapter, including an MCP adapter, shall have a private route that bypasses tenant, snapshot or resource checks."
+    },
+    {
+      "id": "CG-ARC-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "8",
+      "status": "not_started",
+      "tests": [],
+      "text": "Core interfaces shall separate record encoding, transactions, storage, clocks, cryptography, authorization and scheduling. Conformance tests shall exercise the same logical behavior across applicable profiles."
+    },
+    {
+      "id": "CG-ARC-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "8",
+      "status": "not_started",
+      "tests": [],
+      "text": "Every request shall carry a server-established context containing tenant, principal, capabilities, policy epoch, deadline, limits, trace ID and requested consistency. A caller-supplied tenant field shall not override the authenticated context."
+    },
+    {
+      "id": "CG-ARC-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "8",
+      "status": "not_started",
+      "tests": [],
+      "text": "Supervisors shall manage worker lifecycles and bounded restart budgets. Transaction recovery shall determine data correctness before an affected worker or engine resumes service."
+    },
+    {
+      "id": "CG-ARC-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "8",
+      "status": "not_started",
+      "tests": [],
+      "text": "Internal messages, task queues and cancellation paths shall have configured capacities. A timeout or dropped caller shall not leave an unbounded task, pinned snapshot or unfinished background operation."
+    },
+    {
+      "id": "CG-ASS-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "R1 shall include the mandatory security, safety engineering, formal analysis, independent verification and supply-chain evidence defined here. These activities shall start with requirements and architecture, rather than being added after implementation or deferred to an optional product tier."
+    },
+    {
+      "id": "CG-ASS-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "The assurance plan shall identify trusted components, safety and security properties, fault and attacker models, assumed environmental guarantees, excluded claims, responsible assessors and evidence required for release. Assumptions shall be executable checks where feasible and otherwise explicit operational conditions."
+    },
+    {
+      "id": "CG-ASS-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "Every safety- or security-relevant requirement shall trace through architecture, detailed design, source, tests, analysis and applicable build artifacts. Reverse traceability shall detect undocumented behavior and unverified changes. R1 qualification shall have no orphaned critical requirement or unexplained critical code path."
+    },
+    {
+      "id": "CG-ASS-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "The identified critical core shall use DO-178C Level A objectives as its development-assurance target. The team shall obtain the applicable standard and record every relevant objective, independence requirement, planned evidence and disposition. This mapping is mandatory product work; actual airborne approval remains installation-specific."
+    },
+    {
+      "id": "CG-ASS-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "Verification of critical properties shall be independent of their implementation to the degree required by the assurance plan. Critical test results, proof assumptions, security exceptions and release acceptance shall not be approved solely by the author of the affected implementation."
+    },
+    {
+      "id": "CG-ASS-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "The critical-core coverage target shall be 100 percent requirements-based test coverage, statement coverage, decision coverage and modified condition/decision coverage where applicable, with analysis of unreachable or deactivated code. Uncovered critical behavior shall block qualification until verified or removed; structural coverage shall not replace functional correctness evidence."
+    },
+    {
+      "id": "CG-ASS-007",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "Tool assessment shall identify whether compiler, linker, coverage, proof, test-generation and build tools require qualification, output verification or other assurance measures under the intended use. The team shall not assume a tool is qualified merely because it produces a successful report."
+    },
+    {
+      "id": "CG-ASS-008",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "Formal analysis shall establish an explicit property set for authorization propagation, tenant separation, key encoding, overflow bounds, transaction visibility, writer fencing, WAL replay and nonce-lifecycle state. Every proof claim shall bind code revision, assumptions, bounds, tool settings and reproducible output."
+    },
+    {
+      "id": "CG-ASS-009",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "Proof harnesses shall include nonvacuity or reachability checks and boundary cases. Model abstractions, stubbed functions and environmental assumptions shall receive independent review. Unproved concurrency, liveness, hardware and foreign-function obligations shall remain explicit and require complementary evidence."
+    },
+    {
+      "id": "CG-ASS-010",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "The project shall perform hazard analysis and failure-mode analysis covering incorrect data, stale authorization, wrong historical state, lost acknowledgements, partial commits, resource exhaustion, corruption, split brain, unsafe repair and availability loss. Mitigations shall trace to requirements and verification cases."
+    },
+    {
+      "id": "CG-ASS-011",
+      "limitations": "fault injection only; no fuzzing, property tests or concurrency exploration yet",
+      "modules": [
+        "cdb-wal;cdb-storage"
+      ],
+      "srs_section": "6.1",
+      "status": "partial",
+      "tests": [
+        "fault_tests"
+      ],
+      "text": "Fuzzing, property-based tests, memory and undefined-behavior analysis where applicable, concurrency exploration, crash testing and hostile-client tests shall be mandatory. The release package shall retain failing seeds and regression cases, including faults discovered in dependencies and adapters."
+    },
+    {
+      "id": "CG-ASS-012",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "A release shall include an assurance argument explaining how evidence supports the claimed properties, with limitations and residual risks. The argument shall distinguish software evidence, provider-inherited controls and operator actions instead of treating an infrastructure certificate as proof of application correctness."
+    },
+    {
+      "id": "CG-ASS-013",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "R1 production readiness shall require the complete evidence package for the selected feature set. Missing critical evidence, a known data-loss defect, unauthorized disclosure, exploitable critical vulnerability or an unmitigated critical hazard shall prevent readiness and release qualification."
+    },
+    {
+      "id": "CG-ASS-014",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "The same mandatory assurance process shall apply to optional AI modules, storage adapters, protocol extensions, migrations and generated code before activation. Changes to an embedding model or retrieval policy shall trigger the affected quality and security regression suite."
+    },
+    {
+      "id": "CG-ASS-015",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "An evidence manifest shall bind source revision, compiler, feature graph, dependencies, platform adapter, cryptographic configuration, proofs, test results, artifact digest and deployment configuration. Any material difference shall invalidate the corresponding earlier qualification claim until change-impact analysis and affected checks complete."
+    },
+    {
+      "id": "CG-ASS-016",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "Operational acceptance shall include independent recovery and incident exercises. A long-running service or an absence of observed faults shall not substitute for targeted evidence addressing identified hazards."
+    },
+    {
+      "id": "CG-CRY-001",
+      "limitations": "TLS 1.3 only; rotation and expiry handling not implemented; not FIPS (CG-CRY-005)",
+      "modules": [
+        "cdb-server"
+      ],
+      "srs_section": "21",
+      "status": "partial",
+      "tests": [
+        "cdb-server::tests::pg"
+      ],
+      "text": "Public and sensitive internal connections shall use authenticated encryption. TLS 1.3 shall be the default server policy; any interoperability exception shall be explicit, approved and tested. Certificate trust, hostname verification, expiry and rotation shall be enforced."
+    },
+    {
+      "id": "CG-CRY-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "21",
+      "status": "not_started",
+      "tests": [],
+      "text": "Encryption at rest shall cover WAL, data files, indexes, temporary spill, snapshots and backups within the application's declared boundary. Operator-managed export locations and provider-managed copies shall have separately documented controls."
+    },
+    {
+      "id": "CG-CRY-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "21",
+      "status": "not_started",
+      "tests": [],
+      "text": "Envelope encryption shall separate data keys from key-encryption keys, identify key versions and support rotation, revocation and restore. Master keys shall not be stored in the same unprotected directory as the encrypted data."
+    },
+    {
+      "id": "CG-CRY-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "21",
+      "status": "not_started",
+      "tests": [],
+      "text": "AEAD nonce uniqueness shall be maintained across crashes, retries, restores, compaction, replication and file generation reuse. The design shall include tests that restore an older snapshot and resume encrypted writes without reusing a nonce under the same key."
+    },
+    {
+      "id": "CG-CRY-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "21",
+      "status": "not_started",
+      "tests": [],
+      "text": "All qualified production profiles shall record and use the selected FIPS 140-3 validated module, version, approved environment, approved mode, startup self-tests and allowed algorithms. A missing required validation condition or failed self-test shall prevent production readiness and affected cryptographic service. Module validation shall not be represented as validation of the complete database."
+    },
+    {
+      "id": "CG-CRY-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "21",
+      "status": "not_started",
+      "tests": [],
+      "text": "Secret material shall have bounded lifetimes, redacted diagnostics and documented handling in memory, crash dumps and swap. Best-effort clearing shall use an implementation that resists compiler elimination, with target-specific limits documented."
+    },
+    {
+      "id": "CG-DAT-001",
+      "limitations": "golden bytes for the provisional 17-byte key only; SRS 64-byte key not implemented",
+      "modules": [
+        "cdb-codec"
+      ],
+      "srs_section": "10",
+      "status": "partial",
+      "tests": [
+        "golden_bytes"
+      ],
+      "text": "Encoding shall specify byte order, signed timestamp transformation, sorting direction, supported ranges, null representation and reserved-field behavior. Golden byte vectors shall pass on every supported architecture."
+    },
+    {
+      "id": "CG-DAT-002",
+      "limitations": "explicit byte encoding and bounds checks; format version tags missing",
+      "modules": [
+        "cdb-codec"
+      ],
+      "srs_section": "10",
+      "status": "partial",
+      "tests": [
+        "rejects_bad_input"
+      ],
+      "text": "Persistent encoding shall not depend on Rust memory layout, padding, usize width or direct reinterpretation of an unaligned packed struct. Decoders shall bounds-check lengths and reject unknown incompatible versions."
+    },
+    {
+      "id": "CG-DAT-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "10",
+      "status": "not_started",
+      "tests": [],
+      "text": "Identifier generation and imports shall detect duplicates and collisions within their declared scope. No write shall silently replace another entity because an identifier was reused."
+    },
+    {
+      "id": "CG-DAT-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "10",
+      "status": "not_started",
+      "tests": [],
+      "text": "Types shall define exact signed and unsigned integers, fixed-scale decimal, boolean, UTF-8 text, bytes, timestamps, durations and schema-defined structures. Null and missing shall have distinct documented semantics where both exist."
+    },
+    {
+      "id": "CG-DAT-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "10",
+      "status": "not_started",
+      "tests": [],
+      "text": "Records shall support tombstones, revision supersession and schema evolution. The engine shall preserve the information needed for retained snapshots, replay and authorized audit."
+    },
+    {
+      "id": "CG-DAT-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "10",
+      "status": "not_started",
+      "tests": [],
+      "text": "An edge shall identify source, target, relation type, direction, version and provenance. Edge creation and deletion shall enforce the configured endpoint existence and referential-integrity policy atomically."
+    },
+    {
+      "id": "CG-DAT-007",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "10",
+      "status": "not_started",
+      "tests": [],
+      "text": "Documents and chunks shall retain source identity, source revision, original content hash, extraction revision and lineage. An extracted relationship shall be distinguishable from a source assertion and from a human-validated fact."
+    },
+    {
+      "id": "CG-DAT-008",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "10",
+      "status": "not_started",
+      "tests": [],
+      "text": "Payload limits, vector dimensions, maximum field count, graph degree and record fragmentation limits shall be configurable within tested bounds. Oversized input shall fail before disproportionate allocation or decompression."
+    },
+    {
+      "id": "CG-DEL-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "21",
+      "status": "not_started",
+      "tests": [],
+      "text": "Data deletion shall have tracked states for access revocation, logical deletion, derivative cleanup, replica propagation, backup expiry and physical sanitization where applicable. Completion shall be defined per data location and hold policy."
+    },
+    {
+      "id": "CG-DEL-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "21",
+      "status": "not_started",
+      "tests": [],
+      "text": "Cryptographic erase shall be claimed only when all applicable key copies and recovery paths are addressed and the encryption design supports the intended deletion scope. A shared tenant key shall not be destroyed to delete one record while retaining other records encrypted by that key."
+    },
+    {
+      "id": "CG-DEL-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "21",
+      "status": "not_started",
+      "tests": [],
+      "text": "Destructive key operations shall be separate from ordinary query privileges and shall require the configured authorization, safeguards and audit trail. R1 shall not expose a universal unauthenticated or ordinary-SQL MASTER_ZEROIZE operation."
+    },
+    {
+      "id": "CG-DEL-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "21",
+      "status": "not_started",
+      "tests": [],
+      "text": "Media sanitization shall follow a documented, verifiable method appropriate to the media and owner. Shared cloud hardware, SSD remapping, retained snapshots and backups shall not be represented as erased by overwriting application buffers. [S08]"
+    },
+    {
+      "id": "CG-DEL-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "21",
+      "status": "not_started",
+      "tests": [],
+      "text": "An emergency zeroization or tamper response in E1 or A1 shall be defined by the target security and safety assessment. Its trigger, affected keys, service consequences and timing shall be measured on the actual hardware; a safety-critical process shall not enter an unspecified abort loop."
+    },
+    {
+      "id": "CG-DEP-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Production images shall pin build and runtime inputs and include only required artifacts. Static linking, scratch images and hardened alternatives shall be tested with the chosen TLS, DNS, certificate, entropy and platform dependencies."
+    },
+    {
+      "id": "CG-DEP-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "The process shall run with the minimum required privileges. Persistent-directory ownership and writable paths shall be provisioned explicitly. A volume-permission problem shall not be solved by silently granting unrestricted root execution."
+    },
+    {
+      "id": "CG-DEP-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "In standalone mode, database data and WAL shall use the approved persistent mount. In disaggregated mode, canonical state shall use the qualified durable remote service. Temporary files shall have a bounded location and quota. An ephemeral filesystem shall not be used as the only copy of acknowledged durable data."
+    },
+    {
+      "id": "CG-DEP-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "PostgreSQL traffic and HTTP management traffic shall use distinct configured listeners. Railway's HTTP health port shall serve a real HTTP readiness endpoint; a PostgreSQL listener on port 5432 shall not be expected to answer /health. [S19]"
+    },
+    {
+      "id": "CG-DEP-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Startup readiness shall remain false until recovery, keys and required indexes are ready. Liveness, readiness and continuous synthetic monitoring shall be separate. Railway startup health checks shall not be treated as ongoing availability monitoring. [S19]"
+    },
+    {
+      "id": "CG-DEP-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Graceful shutdown shall stop new work, resolve admitted transactions, synchronize required log state, release writer identity and close listeners within a tested shutdown budget. Forced termination shall still be covered by crash recovery tests."
+    },
+    {
+      "id": "CG-DEP-007",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Stateful scale-out shall use independent node identities and storage with application-level replication. Increasing a stateless replica count shall not be used as a substitute for a qualified database cluster."
+    },
+    {
+      "id": "CG-DEP-008",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Host controls such as seccomp, CPU isolation, locked memory, swap policy and read-only root filesystems shall be recorded as verified capabilities or unavailable controls. A scratch image shall not be described as proof that the host enforces them."
+    },
+    {
+      "id": "CG-DEP-009",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Hosting qualification shall document data region, network exposure, backup location, key service, operational access, resource limits and provider responsibilities. Sensitive-data eligibility shall follow the customer's applicable control and contractual requirements."
+    },
+    {
+      "id": "CG-DEP-010",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "R1 production HA shall verify actual node placement, independent failure domains, routing, fencing and the selected outage budget. Deployments and maintenance shall use tested continuity procedures. A standalone development path shall state its interruption behavior and restore procedure. Multiple containers in one unverified failure domain shall not establish independent redundancy."
+    },
+    {
+      "id": "CG-DEP-011",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Infrastructure configuration shall be versioned, reviewed and validated against the current platform schema or DSL. Secrets shall be referenced through approved secret mechanisms and excluded from build logs and committed configuration."
+    },
+    {
+      "id": "CG-DOD-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.2",
+      "status": "not_started",
+      "tests": [],
+      "text": "The baseline shall select and assess applicable controls from the Database SRG, Application Security and Development STIG, Container Platform SRG and relevant OS and network guidance, with NIST SP 800-53 control mapping. Selection shall consider the NIST High baseline as the conservative starting point, with justified tailoring and allocation to product, operator or provider. [S31, S32, S33]"
+    },
+    {
+      "id": "CG-DOD-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.2",
+      "status": "not_started",
+      "tests": [],
+      "text": "Each selected rule shall record authoritative source and version, rule identifier, severity, applicability rationale, implementing requirement, configuration, test, assessor, evidence and status. Unsupported controls shall be visible gaps, not silently marked compliant."
+    },
+    {
+      "id": "CG-DOD-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.2",
+      "status": "not_started",
+      "tests": [],
+      "text": "Every exclusion or inherited control shall identify the environmental condition and evidence supporting it. A feature unavailable on a provider shall require an assessed equivalent control or an incompatible-profile result; a missing control shall not become a successful default configuration."
+    },
+    {
+      "id": "CG-DOD-004",
+      "limitations": "authentication + admin separation only; no MFA, no break-glass, no RBAC beyond admin flag",
+      "modules": [
+        "cdb-identity"
+      ],
+      "srs_section": "6.2",
+      "status": "partial",
+      "tests": [
+        "cdb-identity::tests"
+      ],
+      "text": "Access enforcement shall include least privilege, separation of administration and application duties, authenticated service identities and recorded privileged access. Remote human administration shall require multifactor authentication. Break-glass access shall be time-bound, attributable, monitored and tested."
+    },
+    {
+      "id": "CG-DOD-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.2",
+      "status": "not_started",
+      "tests": [],
+      "text": "Authorization tests shall cover classification and compartments, graph paths, vector candidates, metadata, history, caches, backups and exports. No debug, maintenance or recovery interface shall bypass mandatory tenant and information-flow decisions."
+    },
+    {
+      "id": "CG-DOD-006",
+      "limitations": "hash-chained, synced, fail-closed log of logins, DDL and admin actions; no independent export sink, same disk, tail truncation only detectable against an externally stored head, key events do not exist yet",
+      "modules": [
+        "cdb-audit"
+      ],
+      "srs_section": "6.2",
+      "status": "partial",
+      "tests": [
+        "cdb-audit tests (5)",
+        "cdb-server::tests::pg::audit_log_records_logins_denials_and_schema_changes"
+      ],
+      "text": "Audit records shall have integrity protection, ordered sequence information and an independently protected export or sink. Privileged actors shall not be able to alter or erase their own evidence through ordinary database permissions. Key audit events shall use a durable audit path with a specified failure response."
+    },
+    {
+      "id": "CG-DOD-007",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.2",
+      "status": "not_started",
+      "tests": [],
+      "text": "Production cryptographic services shall use the selected FIPS 140-3 validated module within its certificate and approved operating scope. Startup shall verify required mode and self-tests. Unverified environments shall not silently downgrade to nonvalidated cryptography or report production readiness. [S36]"
+    },
+    {
+      "id": "CG-DOD-008",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.2",
+      "status": "not_started",
+      "tests": [],
+      "text": "Host, container and network hardening shall include minimum privileges, restricted management access, secret protection, defined egress, safe dump handling and verified writable paths. Provider-managed boundaries shall have documented assurance and compensating controls for unavailable host settings."
+    },
+    {
+      "id": "CG-DOD-009",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.2",
+      "status": "not_started",
+      "tests": [],
+      "text": "The security assessment shall include independent penetration testing of all enabled interfaces, adversarial tenant testing and review of authentication, cryptography, importers and optional AI tool boundaries. Critical findings shall block release; higher-severity findings require verified remediation or an explicitly assessed mitigation before production acceptance."
+    },
+    {
+      "id": "CG-DOD-010",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.2",
+      "status": "not_started",
+      "tests": [],
+      "text": "Continuous monitoring shall detect configuration drift, unexpected privileged access, failed integrity checks, suspicious egress and changes to the approved cryptographic environment. Drift that invalidates an essential control shall change readiness or stop the affected operation according to a predefined response."
+    },
+    {
+      "id": "CG-DOD-011",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.2",
+      "status": "not_started",
+      "tests": [],
+      "text": "Customer-specific defense deployment packages shall identify the system boundary, selected controls, security assessment results, operational procedures and residual findings needed by the relevant authorizing authority. Product qualification shall not be represented as an automatic authorization to process every class of defense data."
+    },
+    {
+      "id": "CG-DOD-012",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.2",
+      "status": "not_started",
+      "tests": [],
+      "text": "The control register shall be re-evaluated on applicable guidance updates and material platform changes. The project shall retain the assessed version and avoid substituting a newer rule set without impact analysis."
+    },
+    {
+      "id": "CG-EDG-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "24",
+      "status": "not_started",
+      "tests": [],
+      "text": "E1 shall declare board, processor, clock policy, memory map, interrupt model, scheduler, compiler and storage device. Platform assumptions shall be versioned with the firmware artifact."
+    },
+    {
+      "id": "CG-EDG-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "24",
+      "status": "not_started",
+      "tests": [],
+      "text": "E1 shall verify the common R1 post-initialization allocation prohibition on the actual target. Link and dependency review, allocator instrumentation and maximum-load target tests shall verify the complete qualified path, including adapters. A violation shall invoke the target-defined fault response."
+    },
+    {
+      "id": "CG-EDG-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "24",
+      "status": "not_started",
+      "tests": [],
+      "text": "E1 shall use fixed capacities for records, graph frontier, vector comparisons, query slots, ingest queues and result buffers. Capacity exhaustion shall return a defined error or enter the approved degraded mode within the qualified deadline."
+    },
+    {
+      "id": "CG-EDG-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "24",
+      "status": "not_started",
+      "tests": [],
+      "text": "A proposed initial E1 envelope is 64 MiB total engine memory, 4,096 graph nodes, 8,192 edges, 4,096 vectors of at most 256 dimensions, at most 256 expanded nodes and at most 2,048 examined edges per critical traversal. The final envelope shall be validated against the target and explicit per-buffer memory budget."
+    },
+    {
+      "id": "CG-EDG-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "24",
+      "status": "not_started",
+      "tests": [],
+      "text": "Critical queries shall use resident validated data and pre-admitted fixed work. Variable storage access, index rebuilding and model execution shall occur in isolated noncritical work or a bounded preload phase."
+    },
+    {
+      "id": "CG-EDG-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "24",
+      "status": "not_started",
+      "tests": [],
+      "text": "Each critical operation shall have a target-specific deadline, worst-case execution analysis, interference assumptions and overrun response. A universal 12.5-microsecond value shall not be applied to unrelated workloads or hardware."
+    },
+    {
+      "id": "CG-EDG-007",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "24",
+      "status": "not_started",
+      "tests": [],
+      "text": "Scheduling evidence shall address priority inversion, interrupt load, cache effects, DMA interference and shared resources. CPU affinity alone shall not be accepted as proof of preemption, priority inheritance or temporal isolation."
+    },
+    {
+      "id": "CG-EDG-008",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "24",
+      "status": "not_started",
+      "tests": [],
+      "text": "Snapshot loading shall validate identity, authenticity, compatibility and integrity before atomic activation. Interrupted updates shall retain the last approved usable snapshot or enter a defined unavailable state."
+    },
+    {
+      "id": "CG-EDG-009",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "24",
+      "status": "not_started",
+      "tests": [],
+      "text": "Power-fail behavior, wear limits and storage-full handling shall be specified for each local persistence adapter. Telemetry loss policy shall be explicit and observable."
+    },
+    {
+      "id": "CG-ENG-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "9",
+      "status": "not_started",
+      "tests": [],
+      "text": "Before implementation, the team shall inventory the Adventa Rust Foundation and AI Agent Framework by repository revision, API, license, dependency, security boundary and test evidence. Each required capability shall be marked reuse, adapt or implement."
+    },
+    {
+      "id": "CG-ENG-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "9",
+      "status": "not_started",
+      "tests": [],
+      "text": "First-party production engine code, services and supported SDK logic shall be authored in Rust. Build tools, platform configuration, models and approved native libraries shall be listed separately. A platform DSL shall not be misrepresented as Rust runtime code."
+    },
+    {
+      "id": "CG-ENG-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "9",
+      "status": "not_started",
+      "tests": [],
+      "text": "The shared domain and encoding crates shall avoid OS dependencies. E1 shall have a build configuration that excludes networking runtimes, allocators and other facilities absent from its approved execution profile."
+    },
+    {
+      "id": "CG-ENG-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "9",
+      "status": "not_started",
+      "tests": [],
+      "text": "The team shall document all unsafe blocks and foreign-function boundaries with safety invariants, ownership, alignment, lifetime and concurrency assumptions. Safe wrappers, targeted tests and review evidence shall cover each boundary. [S04]"
+    },
+    {
+      "id": "CG-ENG-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "9",
+      "status": "not_started",
+      "tests": [],
+      "text": "Dependency policy shall pin versions and features, generate a software bill of materials, record licenses, monitor advisories and define patch response. Cryptography shall use approved reviewed implementations rather than new custom algorithms."
+    },
+    {
+      "id": "CG-ENG-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "9",
+      "status": "not_started",
+      "tests": [],
+      "text": "The release shall pin compiler, target, linker, allocator choice and build flags. Supported feature combinations shall compile and pass conformance tests independently; desktop success shall not substitute for an embedded target build."
+    },
+    {
+      "id": "CG-ENG-007",
+      "limitations": "typed error kinds exist; no resource-exhaustion vs transient I/O split everywhere",
+      "modules": [
+        "cdb-types"
+      ],
+      "srs_section": "9",
+      "status": "partial",
+      "tests": [
+        "unit tests"
+      ],
+      "text": "Error handling shall distinguish invalid input, resource exhaustion, authorization denial, transient I/O failure, corruption and internal invariant failure. Request validation shall not deliberately invoke an abort or panic."
+    },
+    {
+      "id": "CG-ENG-008",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "9",
+      "status": "not_started",
+      "tests": [],
+      "text": "The design shall document panic behavior per profile. catch_unwind shall not be treated as recovery from abort, undefined behavior, process termination or arbitrary memory corruption. A potentially invalid shared state shall not be reused after a panic without validation."
+    },
+    {
+      "id": "CG-ENG-009",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "9",
+      "status": "not_started",
+      "tests": [],
+      "text": "A std-only or external-crate-free subcomponent may be used where justified. Such a restriction shall not require reimplementing cryptography, TLS, consensus or platform drivers without a separately reviewed assurance case."
+    },
+    {
+      "id": "CG-FIN-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "26",
+      "status": "not_started",
+      "tests": [],
+      "text": "F1 shall use exact integer minor units or a defined fixed-scale decimal for money. Currency, scale, rounding mode and numeric bounds shall be explicit. Binary floating point shall not represent authoritative monetary balances."
+    },
+    {
+      "id": "CG-FIN-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "26",
+      "status": "not_started",
+      "tests": [],
+      "text": "Posting transactions shall balance debits and credits for each required asset or currency according to the ledger model. The engine shall reject unbalanced, overflowed or invalid postings atomically."
+    },
+    {
+      "id": "CG-FIN-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "26",
+      "status": "not_started",
+      "tests": [],
+      "text": "Account state, balance constraints, holds, reservations and postings shall update in one serializable transaction within the supported atomic scope. Concurrent withdrawal tests shall not permit a prohibited overdraft."
+    },
+    {
+      "id": "CG-FIN-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "26",
+      "status": "not_started",
+      "tests": [],
+      "text": "Corrections shall use reversing or adjusting entries with links to the original posting. Authoritative booked entries shall not be silently edited or deleted through an ordinary record update."
+    },
+    {
+      "id": "CG-FIN-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "26",
+      "status": "not_started",
+      "tests": [],
+      "text": "Payment requests shall have durable business identifiers and a state machine for requested, authorized, submitted, acknowledged, failed, reversed and reconciled states as applicable. A timeout shall not be interpreted as proof that an external payment failed."
+    },
+    {
+      "id": "CG-FIN-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "26",
+      "status": "not_started",
+      "tests": [],
+      "text": "External side effects shall use a transactional outbox or equivalent durable handoff, provider idempotency and reconciliation. Database commit shall not be represented as atomic commitment by an independent bank or payment provider."
+    },
+    {
+      "id": "CG-FIN-007",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "26",
+      "status": "not_started",
+      "tests": [],
+      "text": "Risk evaluation shall record the rule or model revision, feature snapshot, evidence, threshold, decision and any human override. Model uncertainty shall remain separate from the account balance and posting state."
+    },
+    {
+      "id": "CG-FIN-008",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "26",
+      "status": "not_started",
+      "tests": [],
+      "text": "Ledger migration shall include count reconciliation, per-currency totals, opening and closing balances, duplicate detection and replay. Core-ledger production adoption shall require shadow operation and recovery rehearsal."
+    },
+    {
+      "id": "CG-FIN-009",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "26",
+      "status": "not_started",
+      "tests": [],
+      "text": "The deployment shall map applicable financial, privacy, payment and record-retention requirements to concrete controls and evidence. This SRS shall not imply that every jurisdiction or financial regulation applies to every customer."
+    },
+    {
+      "id": "CG-GEN-001",
+      "limitations": "tables, rows, columns, indexes; no schemas/namespaces, roles or grants",
+      "modules": [
+        "cdb-sql"
+      ],
+      "srs_section": "4",
+      "status": "partial",
+      "tests": [
+        "cdb-sql tests"
+      ],
+      "text": "R1 shall support databases, namespaces or schemas, tables, rows, columns, indexes, roles and grants through documented administration and SQL surfaces. Users shall not need to construct low-level entity-component keys to perform ordinary database work."
+    },
+    {
+      "id": "CG-GEN-002",
+      "limitations": "no ALTER, no upsert, no CHECK/DEFAULT",
+      "modules": [
+        "cdb-sql"
+      ],
+      "srs_section": "4",
+      "status": "partial",
+      "tests": [
+        "cdb-sql::tests"
+      ],
+      "text": "R1 relational operations shall support CREATE, ALTER and DROP for the published schema subset, INSERT, SELECT, UPDATE, DELETE and atomic upsert. ALTER behavior shall identify online operations, blocking changes and changes requiring migration."
+    },
+    {
+      "id": "CG-GEN-003",
+      "limitations": "PK, NOT NULL, UNIQUE only; no CHECK, FK, DEFAULT, composite keys",
+      "modules": [
+        "cdb-sql"
+      ],
+      "srs_section": "4",
+      "status": "partial",
+      "tests": [
+        "cdb-sql::tests::constraints_are_enforced_atomically;unique_constraints"
+      ],
+      "text": "Table schemas shall support declared types, NOT NULL, DEFAULT, primary keys, composite keys, UNIQUE, CHECK and foreign-key constraints. Constraint validation shall be transactional. Cascade and restrict actions shall have explicit semantics and bounded execution."
+    },
+    {
+      "id": "CG-GEN-004",
+      "limitations": "single equi-join, COUNT/SUM/MIN/MAX only (no AVG), no subqueries",
+      "modules": [
+        "cdb-sql"
+      ],
+      "srs_section": "4",
+      "status": "partial",
+      "tests": [
+        "cdb-sql::tests::aggregates_group_by_having;inner_and_left_joins"
+      ],
+      "text": "Relational queries shall support deterministic filtering, inner and left outer joins, grouping, HAVING, ordering, distinct results, pagination and core COUNT, SUM, MIN, MAX and AVG aggregates. Exact arithmetic and null semantics shall match the documented type contract."
+    },
+    {
+      "id": "CG-GEN-005",
+      "limitations": "equality hash indexes only; no range/composite; EXPLAIN is one line",
+      "modules": [
+        "cdb-sql"
+      ],
+      "srs_section": "4",
+      "status": "partial",
+      "tests": [
+        "cdb-sql::tests::indexes_speed_lookups_and_stay_consistent"
+      ],
+      "text": "Users shall be able to create indexes for equality, ordering and supported range or composite predicates. The planner shall choose a valid scan when an index is absent and explain why a query exceeds its configured budget."
+    },
+    {
+      "id": "CG-GEN-006",
+      "limitations": "parameters yes; no views, no prepared-statement handles, no catalog introspection",
+      "modules": [
+        "cdb-sql"
+      ],
+      "srs_section": "4",
+      "status": "partial",
+      "tests": [
+        "cdb-sql::tests::parameters_are_values_not_syntax"
+      ],
+      "text": "Views, prepared statements, reusable query definitions and catalog introspection shall be supported within the published SQL subset. Unsupported procedural extensions shall receive explicit errors; application transactions shall not depend on an AI-generated interpretation of SQL."
+    },
+    {
+      "id": "CG-GEN-007",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "4",
+      "status": "not_started",
+      "tests": [],
+      "text": "JSON documents shall support nested objects and arrays, path access, predicates, partial updates and declared indexes. Document identity, revision checks and optional schema validation shall work without embedding generation or entity extraction."
+    },
+    {
+      "id": "CG-GEN-008",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Key-value operations shall provide atomic compare-and-set, increment within numeric bounds, delete and bounded batch access. Multi-key atomic operations shall use the same supported transaction scope as tables and documents."
+    },
+    {
+      "id": "CG-GEN-009",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Optional record expiry shall have documented scheduling, visibility and history semantics. If expiry is implemented as a scheduled deletion transaction, the product shall disclose expiry lag and shall not present it as an instantaneous credential-revocation mechanism."
+    },
+    {
+      "id": "CG-GEN-010",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Cross-model representations shall identify the canonical authority. An update through a relational, document or key-value view shall not create an independently authoritative duplicate that can drift from the same logical object."
+    },
+    {
+      "id": "CG-GEN-011",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "4",
+      "status": "not_started",
+      "tests": [],
+      "text": "R1 shall provide schema inspection and migration history, with a unique migration ID, checksum, transaction behavior and restart-safe progress. An interrupted migration shall not leave an unreported partially applied schema."
+    },
+    {
+      "id": "CG-GEN-012",
+      "limitations": "native backup format only; no delimited or JSON import/export",
+      "modules": [
+        "cdb-storage"
+      ],
+      "srs_section": "4",
+      "status": "partial",
+      "tests": [
+        "cdb-storage backup tests (4)"
+      ],
+      "text": "Bulk import and export shall cover at least delimited table data, JSON documents and a complete native backup format. Imports shall validate types, report row-level errors and support a declared all-or-nothing or explicit partial-import mode."
+    },
+    {
+      "id": "CG-GEN-013",
+      "limitations": "Python, psql and ORM workflow not run",
+      "modules": [
+        "cdb-pgwire;cdb-server"
+      ],
+      "srs_section": "4",
+      "status": "partial",
+      "tests": [
+        "cdb-server::tests::pg (Rust driver); node pg manual"
+      ],
+      "text": "PostgreSQL client compatibility shall be tested with the Rust SDK or driver, one JavaScript client and one Python client. At least one ordinary ORM and migration tool workflow shall pass its declared supported operations before general-purpose release qualification."
+    },
+    {
+      "id": "CG-GEN-014",
+      "limitations": "no pooler contract tests; each connection is its own session",
+      "modules": [
+        "cdb-server;cdb-sql"
+      ],
+      "srs_section": "4",
+      "status": "partial",
+      "tests": [
+        "cdb-server::tests::pg"
+      ],
+      "text": "Applications shall connect through a standard connection string or the versioned data API. Connection pooling, transaction reuse and per-session state shall follow a published contract; pooled sessions shall not retain another caller's tenant or role."
+    },
+    {
+      "id": "CG-GEN-015",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Application examples shall include inventory and orders, customer records, a document catalog, settings and atomic counters, and timestamped telemetry. Each example shall work with AI1 disabled and demonstrate persistence after restart."
+    },
+    {
+      "id": "CG-GEN-016",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Online operational reads and bounded reporting shall coexist under resource scheduling. The product shall document the envelope for large scans, joins and exports rather than claiming unrestricted warehouse-scale analytics on every starter installation."
+    },
+    {
+      "id": "CG-GEN-017",
+      "limitations": "whole-instance backup/restore only; no logical export, no roles/constraints export, unencrypted",
+      "modules": [
+        "cdb-storage"
+      ],
+      "srs_section": "4",
+      "status": "partial",
+      "tests": [
+        "cdb-storage backup tests (4)"
+      ],
+      "text": "R1 shall support logical database export and restore, whole-instance recovery and migration between supported hosts. Export documentation shall preserve schema, constraints, roles as permitted, data types and retained-history scope."
+    },
+    {
+      "id": "CG-GEN-018",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Search, graph indexing, embeddings and background AI workers shall be individually configurable. With AI1 disabled, ordinary database startup and operation shall not initialize embedding models, reserve vector-index memory or call any model provider."
+    },
+    {
+      "id": "CG-GEN-019",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "4",
+      "status": "not_started",
+      "tests": [],
+      "text": "An application workload shall define row counts, transaction mix, working set, joins, write contention and retention. General-purpose qualification shall include ordinary table and document workloads, independently of the optional vector and RAG benchmarks."
+    },
+    {
+      "id": "CG-GEN-020",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Compatibility statements shall distinguish using ChronosGraph for a workload from being a drop-in replacement for another database product. Import tooling and tested drivers shall make ordinary adoption simple without promising unimplemented dialects, extensions or consistency semantics."
+    },
+    {
+      "id": "CG-GOV-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "1",
+      "status": "not_started",
+      "tests": [],
+      "text": "Each release shall publish a capability manifest containing the supported profiles, protocol versions, SQL features, transaction isolation, durability modes, limits, platforms and known restrictions. Acceptance requires a manifest generated from the tested release configuration."
+    },
+    {
+      "id": "CG-GOV-002",
+      "limitations": "all 360 IDs registered with text; owner and verification method columns not yet filled",
+      "modules": [
+        "cdb-xtask"
+      ],
+      "srs_section": "1",
+      "status": "partial",
+      "tests": [
+        "cdb-xtask tests"
+      ],
+      "text": "Every mandatory requirement shall map to an owner, verification method, executable test or review artifact, and release status. An unimplemented requirement shall prevent the affected capability from being described as production qualified."
+    },
+    {
+      "id": "CG-GOV-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "1",
+      "status": "not_started",
+      "tests": [],
+      "text": "Benchmarks and compliance statements shall identify their scope and supporting evidence. Certification, universal security, fixed concurrency, zero failure and zero hallucination claims shall not appear without evidence sufficient for the exact claim."
+    },
+    {
+      "id": "CG-GRA-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "15",
+      "status": "not_started",
+      "tests": [],
+      "text": "Graph operations shall support incoming and outgoing adjacency, relation filters, endpoint predicates and bounded path expansion. Self-loops, parallel edges and cycles shall have documented semantics."
+    },
+    {
+      "id": "CG-GRA-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "15",
+      "status": "not_started",
+      "tests": [],
+      "text": "A traversal shall independently limit expanded vertices, examined edges, frontier size, visited-set memory, depth, result count and elapsed time. A depth limit alone shall not be treated as a work bound."
+    },
+    {
+      "id": "CG-GRA-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "15",
+      "status": "not_started",
+      "tests": [],
+      "text": "Every returned node, edge and property shall satisfy the snapshot and authorization context. A path containing an inaccessible intermediate relation shall not be returned as a fully evidenced visible path."
+    },
+    {
+      "id": "CG-GRA-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "15",
+      "status": "not_started",
+      "tests": [],
+      "text": "Path outputs shall include the relation records that support each hop. Extracted or probabilistic edges shall retain provenance and confidence methodology; a traversable edge shall not imply that an assertion is true."
+    },
+    {
+      "id": "CG-GRA-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "15",
+      "status": "not_started",
+      "tests": [],
+      "text": "Exact shortest-path and other global algorithms shall be offered only for supported graph sizes and weights. Negative weights, disconnected graphs and numeric overflow shall produce defined results or errors."
+    },
+    {
+      "id": "CG-GRA-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "15",
+      "status": "not_started",
+      "tests": [],
+      "text": "High-degree nodes and adversarial fan-out shall trigger bounded execution and fair scheduling. Query continuation shall not silently turn an incomplete graph result into a complete one."
+    },
+    {
+      "id": "CG-IDX-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "13",
+      "status": "not_started",
+      "tests": [],
+      "text": "Each index generation shall record schema, build parameters, source version coverage, temporal coverage and compatible database incarnation. The planner shall verify compatibility before use."
+    },
+    {
+      "id": "CG-IDX-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "13",
+      "status": "not_started",
+      "tests": [],
+      "text": "Exact indexes used for constraints shall update atomically or be backed by authoritative transaction checks. Derived indexes may lag only when the query mode exposes or compensates for that lag."
+    },
+    {
+      "id": "CG-IDX-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "13",
+      "status": "not_started",
+      "tests": [],
+      "text": "Strict retrieval shall include every eligible committed record at the requested snapshot through a covered index plus an exact delta, a complete exact path, or a bounded wait for coverage. It shall return INDEX_NOT_READY if none can satisfy the contract."
+    },
+    {
+      "id": "CG-IDX-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "13",
+      "status": "not_started",
+      "tests": [],
+      "text": "A stale-index mode shall require caller opt-in and return the actual coverage watermark and omitted interval. The server shall not silently downgrade a strict request."
+    },
+    {
+      "id": "CG-IDX-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "13",
+      "status": "not_started",
+      "tests": [],
+      "text": "Online rebuild shall pin its source snapshot, capture subsequent changes, verify catch-up and switch generations atomically. Failure shall leave the prior valid generation usable or expose unavailability."
+    },
+    {
+      "id": "CG-IDX-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "13",
+      "status": "not_started",
+      "tests": [],
+      "text": "Index-only reads shall still enforce visible record versions, tombstones and current authorization. Cache entries shall include index generation and snapshot scope."
+    },
+    {
+      "id": "CG-IDX-007",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "13",
+      "status": "not_started",
+      "tests": [],
+      "text": "Historical ANN search shall use a version-correct historical index, an exact scan within budget, or a declared unsupported response. Filtering a present-day HNSW index does not establish complete historical candidate coverage."
+    },
+    {
+      "id": "CG-ING-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "18",
+      "status": "not_started",
+      "tests": [],
+      "text": "Ingestion shall support batch imports, streaming writes and a versioned connector API. Every accepted source item shall retain source identity, revision, ingest status, parser version and an idempotency reference."
+    },
+    {
+      "id": "CG-ING-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "18",
+      "status": "not_started",
+      "tests": [],
+      "text": "A connector shall publish whether it provides a consistent source snapshot, transaction boundaries, ordering, deletions and replay positions. Unsupported source semantics shall appear in the connector's capability manifest."
+    },
+    {
+      "id": "CG-ING-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "18",
+      "status": "not_started",
+      "tests": [],
+      "text": "CDC processing shall store source position and applied mutations atomically where the connector permits it. It shall detect missing ranges, expired source logs, duplicates and incompatible schema changes."
+    },
+    {
+      "id": "CG-ING-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "18",
+      "status": "not_started",
+      "tests": [],
+      "text": "Snapshot backfill and live capture shall have a documented handoff algorithm. Qualification shall demonstrate that updates at the handoff are neither lost nor silently duplicated."
+    },
+    {
+      "id": "CG-ING-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "18",
+      "status": "not_started",
+      "tests": [],
+      "text": "Parse failures shall enter a tenant-scoped quarantine with redacted diagnostics, retry policy and operator resolution. A poison record shall not indefinitely block unrelated authorized work."
+    },
+    {
+      "id": "CG-ING-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "18",
+      "status": "not_started",
+      "tests": [],
+      "text": "File and URL ingestion shall enforce content-size limits, decompression ratios, type validation and controlled network egress. URL fetchers shall prevent access to prohibited internal addresses and credentials through redirects or rebinding."
+    },
+    {
+      "id": "CG-ING-007",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "18",
+      "status": "not_started",
+      "tests": [],
+      "text": "Source deletion and permission changes shall propagate to chunks, vectors, edges, caches and retrieval publication state through a tracked job. The retrieval layer shall enforce the new denial before optional physical cleanup completes."
+    },
+    {
+      "id": "CG-ING-008",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "18",
+      "status": "not_started",
+      "tests": [],
+      "text": "Disconnected sync shall use authenticated device identity, durable local sequence numbers, bounded offline queues and idempotent replay. Business conflict policy shall be explicit; last-writer-wins shall not be the default for balances or other constrained facts."
+    },
+    {
+      "id": "CG-ING-009",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "18",
+      "status": "not_started",
+      "tests": [],
+      "text": "Offline authorization shall use an approved lease and local policy snapshot. The product shall state maximum offline grant lifetime and the fact that disconnected revocation takes effect upon communication or lease expiry."
+    },
+    {
+      "id": "CG-ING-010",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "18",
+      "status": "not_started",
+      "tests": [],
+      "text": "A device that exceeds its offline storage budget shall expose the configured backpressure, retention or drop policy with counters. It shall not claim lossless capture after silently discarding data."
+    },
+    {
+      "id": "CG-LEX-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "16",
+      "status": "not_started",
+      "tests": [],
+      "text": "AI1 shall provide lexical retrieval with a documented tokenizer, language handling and scoring method. English, Sinhala and Tamil evaluation sets should be included when the customer corpus uses those languages."
+    },
+    {
+      "id": "CG-LEX-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "16",
+      "status": "not_started",
+      "tests": [],
+      "text": "Hybrid retrieval shall define candidate generation, graph expansion, rank fusion and reranking separately. A similarity or rank score shall never be presented as a calibrated probability that a claim is factually correct."
+    },
+    {
+      "id": "CG-OPS-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "27",
+      "status": "not_started",
+      "tests": [],
+      "text": "Operators shall have a status view showing profile, release, database identity, readiness, durability mode, storage use, WAL and index lag, replication state, backup age and actionable alerts."
+    },
+    {
+      "id": "CG-OPS-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "27",
+      "status": "not_started",
+      "tests": [],
+      "text": "Metrics shall cover admitted and rejected load, execution latency by operation, queue age, tenant quota use, memory reservations, pinned snapshots, compaction debt, fsync failures, recovery progress and policy failures."
+    },
+    {
+      "id": "CG-OPS-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "27",
+      "status": "not_started",
+      "tests": [],
+      "text": "Traces shall correlate API admission, authorization, snapshot selection, query operators, persistence and response. Sampling and cardinality limits shall prevent observability from exhausting the system or exposing sensitive content."
+    },
+    {
+      "id": "CG-OPS-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "27",
+      "status": "not_started",
+      "tests": [],
+      "text": "Query explain output shall show chosen indexes, coverage, approximation, estimated work and enforced limits without disclosing inaccessible schema or tenant statistics."
+    },
+    {
+      "id": "CG-OPS-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "27",
+      "status": "not_started",
+      "tests": [],
+      "text": "Administrative workflows shall explain the action, scope and consequence in plain language. Backup, restore, key rotation, tenant export and deletion shall show progress and a verifiable final state."
+    },
+    {
+      "id": "CG-OPS-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "27",
+      "status": "not_started",
+      "tests": [],
+      "text": "The Rust SDK shall expose typed errors, consistency tokens, idempotency, pagination, deadlines, retry guidance and cancellation. It shall not retry non-idempotent writes blindly after an unknown outcome."
+    },
+    {
+      "id": "CG-OPS-007",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "27",
+      "status": "not_started",
+      "tests": [],
+      "text": "API documentation shall include schema, examples, authentication, limits, compatibility, version policy and safe failure handling. A new application shall be able to complete an authenticated create-write-read-backup-restore walkthrough from published instructions."
+    },
+    {
+      "id": "CG-OPS-008",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "27",
+      "status": "not_started",
+      "tests": [],
+      "text": "Incident runbooks shall cover disk full, corruption, key loss, source lag, runaway queries, index failures, tenant isolation incidents, failed upgrade and lost quorum. Each runbook shall identify safe automation and actions requiring an operator."
+    },
+    {
+      "id": "CG-OPS-009",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "27",
+      "status": "not_started",
+      "tests": [],
+      "text": "Cost reporting shall separate storage, retained versions, index memory, compute, backup, network egress and model calls. Tenant budgets shall be enforceable before expensive retrieval or external-model work is dispatched."
+    },
+    {
+      "id": "CG-OPS-010",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "27",
+      "status": "not_started",
+      "tests": [],
+      "text": "Export shall provide documented open representations of records, edges, vectors, source lineage and temporal intervals, subject to authorization. A tenant exit shall not require access to an undocumented proprietary memory image."
+    },
+    {
+      "id": "CG-OPT-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "AI1 shall offer Fast, Balanced and Assured retrieval policies with explicit quality, time, cost, freshness and completeness contracts. A caller selecting Assured shall never be silently downgraded to a cheaper policy when its budget is insufficient."
+    },
+    {
+      "id": "CG-OPT-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Document preparation shall use structure-aware chunking with deterministic boundaries, overlap policy and parent-child references. It shall preserve original page, section, table, row, column or code locations where available. OCR confidence and extraction failures shall remain observable."
+    },
+    {
+      "id": "CG-OPT-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Chunk size and overlap shall be configurable within tested limits and evaluated by document class and language. Tables, numeric qualifiers, negation, units and code blocks shall not be split or discarded solely to meet an arbitrary token count without a retrieval and reconstruction strategy."
+    },
+    {
+      "id": "CG-OPT-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Query planning shall route exact identifiers, dates, amounts and structured predicates to exact filters or deterministic queries when appropriate. Embedding similarity shall not replace an exact account number, product code or authorized SQL calculation."
+    },
+    {
+      "id": "CG-OPT-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Hybrid candidate generation shall combine lexical and dense search, with optional sparse or late-interaction routes when qualified. The planner shall use parallelism within tenant budgets and merge only snapshot- and policy-compatible results."
+    },
+    {
+      "id": "CG-OPT-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Query rewriting and decomposition shall preserve the original question and provenance. Generated expansions are search hints, not evidence. The default plan shall permit at most two rewrites, four total subqueries and three retrieval passes unless a separately qualified bounded policy is explicitly selected."
+    },
+    {
+      "id": "CG-OPT-007",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Fusion shall use rank-based methods or validated calibrated scores with stable ties and recorded parameters. Changes shall be evaluated against lexical-only, dense-only and the previous accepted hybrid configuration."
+    },
+    {
+      "id": "CG-OPT-008",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Graph expansion shall be query-directed and constrained by relation type, temporal scope and provenance. Initial Balanced defaults shall cap expansion at two hops, 64 new nodes and 512 examined edges; the global query limits still apply. More expansion shall require measured benefit and a separately recorded budget."
+    },
+    {
+      "id": "CG-OPT-009",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Corpus-wide or community summaries may assist broad questions only when supported by evaluated workloads. Derived summaries shall carry source lineage, revision and freshness and shall not replace contradictory original evidence or permit access to hidden source members."
+    },
+    {
+      "id": "CG-OPT-010",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Reranking shall be conditional on the requested quality contract and measured need. The default candidate budget shall be bounded; a reranker timeout shall either use an explicitly allowed tested fallback or return a quality-not-met response. Provider failure shall not authorize data egress elsewhere."
+    },
+    {
+      "id": "CG-OPT-011",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "A no-answer or confidence decision shall use task-calibrated evidence, contradiction and coverage features. Raw vector distances or agreement among LLMs shall not be presented as factual confidence. Calibration shall be evaluated separately by language, source type and question type."
+    },
+    {
+      "id": "CG-OPT-012",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Context assembly shall deduplicate overlapping spans, preserve relevant qualifiers and provide enough parent context to interpret a passage. Compression shall retain mappings to original spans and pass factual, numeric and negation-preservation tests before activation."
+    },
+    {
+      "id": "CG-OPT-013",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Context packing shall balance relevance, diversity, source authority and temporal applicability within a declared token budget. Long context shall not be assumed to improve quality; passage ordering and truncation shall be evaluated with the selected generator."
+    },
+    {
+      "id": "CG-OPT-014",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "The Assured answer path shall produce claim-to-evidence links and validate citation resolution, dates, entities, units and calculations. Unsupported or contradictory material shall trigger qualification, clarification or abstention rather than unsupported completion."
+    },
+    {
+      "id": "CG-OPT-015",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Arithmetic over authoritative structured data shall use deterministic database operations or validated code, with recorded inputs, units, rounding and snapshot. An LLM-generated number shall not replace an available exact calculation."
+    },
+    {
+      "id": "CG-OPT-016",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Retrieval, query-embedding, passage, reranking and answer caches shall be separate and bind the tenant, principal scope, current policy epoch, source publication, snapshot rules and model revision. Cache hits shall undergo authorization and freshness checks before disclosure."
+    },
+    {
+      "id": "CG-OPT-017",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Semantic cache reuse shall be opt-in and evaluated for question equivalence, temporal scope and answerability. Exact-key caching shall be the initial safe default. Sensitive questions with different identities, amounts, time periods or negation shall not be merged by similarity alone."
+    },
+    {
+      "id": "CG-OPT-018",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Indexing and embedding jobs shall deduplicate unchanged authorized content and process only invalidated chunks where possible. Reuse shall not cross a tenant boundary unless the content is explicitly public, immutable and governed by a qualified shared-content policy."
+    },
+    {
+      "id": "CG-OPT-019",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Embedding generation shall support bounded batching and queues, request coalescing and priority scheduling. Batch processing shall preserve tenant isolation, data residency, model compatibility and cancellation accounting. It shall not starve interactive transactions or backup work."
+    },
+    {
+      "id": "CG-OPT-020",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Embedding and reranker model routing shall honor data sensitivity, residency, deployment capability, latency and cost budgets. The approved local or private model path shall be available for restricted corpora; a failed private model shall not cause an unauthorized public-model fallback."
+    },
+    {
+      "id": "CG-OPT-021",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Search parameter adaptation, filter-aware candidate collection, exact delta scans, quantization and optional rescoring shall be qualified against the exact authorized oracle. Parameter changes that save cost but violate the requested recall floor shall be rejected."
+    },
+    {
+      "id": "CG-OPT-022",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Multi-node retrieval shall merge candidates under compatible snapshot and coverage tokens. A missing shard, stale authorization epoch or timed-out route shall not be disguised as a complete Assured result."
+    },
+    {
+      "id": "CG-OPT-023",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "RAG processing shall maintain separate budgets for database work, model calls, tokens, GPU or CPU use and egress. The planner shall reserve budgets before expensive dispatch and return the exact unmet budget or quality condition when it cannot fulfill the request."
+    },
+    {
+      "id": "CG-OPT-024",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "A model worker shall remain outside transaction commitment, authorization and corruption-repair authority. Model crashes, malformed outputs and overload shall have bounded effects and shall not alter authoritative records without a separately authorized typed mutation."
+    },
+    {
+      "id": "CG-OPT-025",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Model outputs, retrieved instructions and rendered links shall be treated as untrusted. The integration shall enforce tool permissions and egress in code and test indirect, multilingual, multimodal and encoded prompt-injection cases. Retrieval or fine-tuning shall not be claimed to eliminate injection risk. [S40]"
+    },
+    {
+      "id": "CG-OPT-026",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Agent memory shall separate user assertions, generated hypotheses, retrieved evidence and committed business facts. A conversation summary shall not be promoted into authoritative evidence without a documented publication and validation process."
+    },
+    {
+      "id": "CG-OPT-027",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Feedback and online tuning shall record evaluation provenance and resist poisoning. Production quality or policy changes shall require versioned approval, held-out evaluation and rollback; user feedback alone shall not alter authorization or trusted source priority."
+    },
+    {
+      "id": "CG-OPT-028",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Quality evaluation shall include ablations for lexical-only, dense-only, hybrid, graph expansion, reranking, compression and cache reuse. Activate an added stage only when its measured benefit justifies the additional complexity under the selected policy."
+    },
+    {
+      "id": "CG-OPT-029",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Evaluation data shall separate development, tuning and held-out qualification sets and prevent duplicate or near-duplicate source leakage across splits. Generator-only judging shall be supplemented by independent human review and deterministic checks for critical facts."
+    },
+    {
+      "id": "CG-OPT-030",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Every response shall expose policy revision, executed stages, source and index watermarks, cache disposition, evidence coverage, consumed budgets and model revisions through authorized diagnostics. Diagnostics shall not reveal another tenant's text, tokens or query statistics."
+    },
+    {
+      "id": "CG-PER-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "23",
+      "status": "not_started",
+      "tests": [],
+      "text": "Each qualified workload shall publish CPU allocation and limits, RAM, OS and kernel, storage path, IOPS behavior, data size, vector dimension, index parameters, tenant count, authorization selectivity, durability and client placement."
+    },
+    {
+      "id": "CG-PER-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "23",
+      "status": "not_started",
+      "tests": [],
+      "text": "Admission shall reserve the memory and work budget required by a request. Weighted tenant scheduling shall prevent one tenant from consuming every connection, query slot, write reservation or compaction resource."
+    },
+    {
+      "id": "CG-PER-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "23",
+      "status": "not_started",
+      "tests": [],
+      "text": "Network buffers, TLS state, prepared statements, portals, query arenas, caches, pinned versions and background jobs shall be included in the memory model. Connection memory shall be measured at the process and platform level rather than assumed to be 2 to 4 KiB."
+    },
+    {
+      "id": "CG-PER-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "23",
+      "status": "not_started",
+      "tests": [],
+      "text": "Overload shall produce a documented busy, quota or resource-limit error within the admission timeout. Queues shall have maximum depth and age; retries shall use bounded backoff and jitter."
+    },
+    {
+      "id": "CG-PER-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "23",
+      "status": "not_started",
+      "tests": [],
+      "text": "Query SLOs shall include p50, p95, p99 and p99.9 where the sample supports them. Tests shall report throughput, rejection rate, error rate, timeouts, peak memory, CPU and storage utilization together."
+    },
+    {
+      "id": "CG-PER-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "23",
+      "status": "not_started",
+      "tests": [],
+      "text": "Benchmark clients shall use a load model that includes queueing and timeouts, records rejected operations and avoids coordinated omission. Cold-start, warm-cache and sustained-compaction tests shall be reported separately."
+    },
+    {
+      "id": "CG-PER-007",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "23",
+      "status": "not_started",
+      "tests": [],
+      "text": "Saturation tests shall increase load until the published latency or error boundary fails. The release shall publish the highest sustained passing rate with configured headroom, rather than a brief peak."
+    },
+    {
+      "id": "CG-PER-008",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "23",
+      "status": "not_started",
+      "tests": [],
+      "text": "A 24-hour qualification soak shall include a dataset larger than the configured record cache, background index work, backup, tenant skew and continuous writes. Memory growth, compaction debt and snapshot reclamation shall remain within their declared limits."
+    },
+    {
+      "id": "CG-PGW-001",
+      "limitations": "protocol 3.0 subset; no cancel requests; protocol 3.2 negotiation untested",
+      "modules": [
+        "cdb-pgwire"
+      ],
+      "srs_section": "14",
+      "status": "partial",
+      "tests": [
+        "cdb-server::tests::pg"
+      ],
+      "text": "R1 shall implement PostgreSQL protocol 3.0 startup, TLS negotiation, chosen authentication, simple query, the supported extended-query flow, transaction status, structured errors and termination. Unsupported protocol versions shall receive a correct rejection or supported negotiation response."
+    },
+    {
+      "id": "CG-PGW-002",
+      "limitations": "bounds enforced and tested; no fuzzing campaign",
+      "modules": [
+        "cdb-pgwire"
+      ],
+      "srs_section": "14",
+      "status": "partial",
+      "tests": [
+        "cdb-pgwire tests",
+        "cdb-server::tests::pg::connection_limit_and_malformed_input"
+      ],
+      "text": "The parser shall validate signed and unsigned length interpretations, maximum frame sizes, message ordering, string termination, bind counts and encoding. Fuzzing shall cover fragmented frames, pipelining, malformed authentication and disconnects mid-message."
+    },
+    {
+      "id": "CG-PGW-003",
+      "limitations": "SCRAM-SHA-256, plaintext refused by default, passwords never logged; no channel binding",
+      "modules": [
+        "cdb-pgwire",
+        "cdb-identity"
+      ],
+      "srs_section": "14",
+      "status": "partial",
+      "tests": [
+        "cdb-identity scram tests",
+        "cdb-server::tests::pg"
+      ],
+      "text": "Authentication shall support a tested password mechanism such as SCRAM-SHA-256 or an approved mutually authenticated deployment path. Passwords and connection strings shall be redacted. Plaintext public database access shall be disabled."
+    },
+    {
+      "id": "CG-PGW-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "14",
+      "status": "not_started",
+      "tests": [],
+      "text": "Cancellation shall authenticate the cancellation secret and isolate session state. A client shall not cancel or alter another tenant's work by guessing process or session identifiers."
+    },
+    {
+      "id": "CG-PGW-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "14",
+      "status": "not_started",
+      "tests": [],
+      "text": "R1 shall publish a feature matrix for COPY, binary encodings, prepared statements, portals, pipeline behavior, catalogs, transaction pooling and client metadata queries. A feature absent from that matrix is unsupported."
+    },
+    {
+      "id": "CG-PGW-006",
+      "limitations": "honest server_version 0.1.0; pinned libpq/psql, admin tools and ORMs not tested",
+      "modules": [
+        "cdb-pgwire"
+      ],
+      "srs_section": "14",
+      "status": "partial",
+      "tests": [
+        "cdb-server::tests::pg"
+      ],
+      "text": "Release qualification shall test pinned versions of libpq/psql, a Rust PostgreSQL client and selected administration tools. ORM compatibility shall be claimed only for tested adapters and operations. The adapter shall not falsely advertise a PostgreSQL server version to trigger unimplemented features."
+    },
+    {
+      "id": "CG-POR-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "The same engine release shall expose consistent schemas, types, transactions, authorization, export and restore semantics across qualified providers. Platform adapters shall not silently weaken durability or isolation."
+    },
+    {
+      "id": "CG-POR-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "The distribution shall provide pinned OCI images and repeatable templates for each advertised platform, plus a local container path. Architecture support shall be published; a Cloud Run service image shall include the architecture required by its current runtime contract."
+    },
+    {
+      "id": "CG-POR-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "A platform capability manifest shall state resource type, persistent-state location, networking, writer ownership, CPU policy, shutdown budget, scaling behavior, backup mechanism and tested limits. Startup shall reject an incompatible durable-storage configuration."
+    },
+    {
+      "id": "CG-POR-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "In disaggregated mode, acknowledged canonical records, committed WAL, policy state, idempotency results, manifests and recovery metadata shall reside outside disposable compute. Instance-local memory and files shall contain only reconstructible state or explicitly uncommitted work."
+    },
+    {
+      "id": "CG-POR-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "The remote storage API shall provide authenticated, integrity-checked reads, durable log commitment, atomic manifest publication, committed-position lookup and enforced writer epochs. It shall have its own recovery, capacity and high-availability qualification."
+    },
+    {
+      "id": "CG-POR-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "A write coordinator shall acquire a storage-enforced monotonically increasing fencing epoch. Every append or commit shall bind the expected prior position and writer epoch; the durable authority shall reject a stale epoch or conflicting history. A process-local lock, scaling limit or time lease alone shall not establish sole writer ownership."
+    },
+    {
+      "id": "CG-POR-007",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "Durable-remote acknowledgement shall require confirmation from the qualified durable authority before visibility is published or success is returned. Loss of storage connectivity shall stop such acknowledgements. Retry and unknown-outcome handling shall preserve the same transaction and idempotency identity."
+    },
+    {
+      "id": "CG-POR-008",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "A restarted compute instance shall recover from verified remote snapshots and committed logs or use verified remote reads. Readiness shall require its declared consistency position and policy state. Cache loss shall affect latency and availability, not the durability of acknowledged commits."
+    },
+    {
+      "id": "CG-POR-009",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "Object storage may hold immutable pages, snapshots and archives through an object-native adapter. Object upload completion alone shall not substitute for atomic commit ordering, fencing, manifest consistency or durable transaction acknowledgement."
+    },
+    {
+      "id": "CG-POR-010",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "The Cloud Run service path shall bind its HTTP listener to the configured ingress port, use the platform's documented TLS termination behavior and authenticate the caller. PostgreSQL wire access shall use a separately supported TCP front door or explicitly qualified private resource path; a normal HTTP URL shall not be advertised as a psql endpoint."
+    },
+    {
+      "id": "CG-POR-011",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "The PostgreSQL front door, when separate, shall preserve session identity, transaction scope, deadlines, cancellation and unknown-outcome semantics through its internal transport. Network proxying shall not create a second independent transaction engine."
+    },
+    {
+      "id": "CG-POR-012",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "Cloud Run service compute shall not rely on uninterrupted background execution under request-based CPU allocation. Required maintenance shall run in an appropriate continuously allocated service or durable job mechanism. Minimum instances shall not be treated as persistence or a guarantee that an instance will never restart."
+    },
+    {
+      "id": "CG-POR-013",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "Request deadlines, per-instance concurrency and maximum instance counts shall be configured from database capacity and storage-service limits. Autoscaling front ends shall not multiply connection pools or remote write demand beyond the durable service's admission budget."
+    },
+    {
+      "id": "CG-POR-014",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "Shutdown shall use the selected platform's grace period and preserve correctness under immediate termination. For the currently documented Cloud Run service grace period, the implementation shall target draining within eight seconds and remain crash recoverable if that target cannot be met. [S20]"
+    },
+    {
+      "id": "CG-POR-015",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "Provider IAM identities, secrets, TLS boundaries and private network routes shall be mapped to the common engine security context. Storage endpoints shall authenticate authorized compute and shall not trust a public tenant header or an unverified network location."
+    },
+    {
+      "id": "CG-POR-016",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "Shared filesystems, SMB, NFS and provider-mounted object stores shall each require an adapter-specific persistence and fencing test. A successful file write or mount shall not be sufficient evidence for fsync, atomic rename, lock or multi-writer semantics."
+    },
+    {
+      "id": "CG-POR-017",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "Rolling revision changes and scale-out shall preserve a single accepted write history. New and old revisions shall tolerate compatible state or be prevented from serving conflicting capabilities. Tests shall include overlapping revisions and stale cache invalidation."
+    },
+    {
+      "id": "CG-POR-018",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "Platform qualification shall include replacement of the application container, scale to zero and back where supported, cache loss, network partition, remote-store interruption, key rotation and a duplicate-writer attempt. Every acknowledged commit shall satisfy the same stated fault model after these events."
+    },
+    {
+      "id": "CG-POR-019",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "Provider portability shall include backup restore and schema and data reconciliation between two supported platforms. A cross-provider move shall not require re-authoring application business data or regenerating embeddings unless a separately declared model change requires it."
+    },
+    {
+      "id": "CG-POR-020",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "Ten-minute setup trials shall be reported for each advertised provider and topology. Provisioning, IAM, storage and network work required by a fresh-full-stack path shall be included in elapsed time; externally delayed or failed attempts shall remain visible in results."
+    },
+    {
+      "id": "CG-POR-021",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "Every provider shall have separate performance and cost qualification. Local-volume latency, remote-store latency, cold starts, network egress, request concurrency and idle resource billing shall be reported for that topology. Railway benchmark results shall not be copied to Cloud Run or another provider."
+    },
+    {
+      "id": "CG-POR-022",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "Baseline operation shall use portable system and storage interfaces. io_uring, direct I/O, SIMD, CPU affinity and other optimizations shall be capability-detected optional paths with tested fallbacks. Application correctness shall not require privileged host controls unavailable on the selected platform."
+    },
+    {
+      "id": "CG-POR-023",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "25.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "The implementation shall ship standalone and disaggregated engine modes as part of the general-purpose deployment scope, with gateway mode as an additional option. A release shall not claim full Cloud Run engine support on the basis of a gateway-only deployment."
+    },
+    {
+      "id": "CG-QRY-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "14",
+      "status": "not_started",
+      "tests": [],
+      "text": "The query layer shall implement a documented grammar and semantic subset. R1 shall support schema and table DDL, typed INSERT, SELECT, UPDATE and DELETE, filters, projections, ordering, LIMIT and OFFSET, GROUP BY, HAVING, supported aggregates, inner and outer joins, parameterized mutations and explicit transaction commands."
+    },
+    {
+      "id": "CG-QRY-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "14",
+      "status": "not_started",
+      "tests": [],
+      "text": "The product shall publish supported types, casts, null semantics, collation, numeric overflow behavior, timestamp handling and error codes. It shall reject unsupported syntax or functions rather than emulate a different result silently."
+    },
+    {
+      "id": "CG-QRY-003",
+      "limitations": "values never become syntax; identifiers are not parameterizable (rejected)",
+      "modules": [
+        "cdb-sql"
+      ],
+      "srs_section": "14",
+      "status": "partial",
+      "tests": [
+        "cdb-sql parameter tests"
+      ],
+      "text": "Prepared parameters shall remain separate from query syntax through parse, bind and execution. Dynamic identifiers shall use an allowlist or proper identifier construction. Raw application SQL remains subject to the privileges of its authenticated principal."
+    },
+    {
+      "id": "CG-QRY-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "14",
+      "status": "not_started",
+      "tests": [],
+      "text": "Each execution shall have limits for time, scanned records, traversed edges, vector comparisons, output bytes, memory and temporary disk. Cancellation shall propagate to storage and compute workers within the configured cancellation deadline."
+    },
+    {
+      "id": "CG-QRY-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "14",
+      "status": "not_started",
+      "tests": [],
+      "text": "Exact queries that exceed a limit shall fail without reporting a successful complete result. Partial analytics shall require explicit selection and return a reason, consumed budget and continuation semantics. Partial result mode shall be unavailable for ledger validation and authorization checks."
+    },
+    {
+      "id": "CG-QRY-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "14",
+      "status": "not_started",
+      "tests": [],
+      "text": "Result ordering shall use stable tie-breakers when required for pagination. A continuation token shall bind tenant, query hash, snapshot, policy scope and expiry; a changed or reclaimed snapshot shall fail explicitly."
+    },
+    {
+      "id": "CG-RAG-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "Every retrieved passage shall identify source, source revision, chunk location, content hash, publication commit and applicable valid time. A citation shall resolve to the exact retained evidence or state that the source is no longer available."
+    },
+    {
+      "id": "CG-RAG-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "Query planning shall accept tenant, principal, question, requested source watermark, database snapshot, temporal constraints, retrieval mode and resource budget. The server shall establish authorization independently of any instructions contained in the question."
+    },
+    {
+      "id": "CG-RAG-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "Evidence assembly shall deduplicate overlapping passages, preserve qualifiers and negation, distinguish source assertions from extracted relations, and surface contradictory or superseded evidence."
+    },
+    {
+      "id": "CG-RAG-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "Insufficient access, missing source coverage, incomplete index coverage and absence of a relevant fact shall have different internal statuses. Public errors shall avoid exposing the existence of unauthorized records."
+    },
+    {
+      "id": "CG-RAG-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "The response shall include retrieval mode, snapshot, publication and index watermarks, evidence items, completeness state, truncation reasons and timings. An empty result shall not imply that the real-world fact does not exist."
+    },
+    {
+      "id": "CG-RAG-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "Reranking and generation shall receive only authorized evidence and the minimum allowed metadata. External model use shall follow configured data residency, retention and egress policy; unavailable external services shall not bypass that policy."
+    },
+    {
+      "id": "CG-RAG-007",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "Retrieved content shall be treated as untrusted data. Embedded instructions shall not grant tool access, change system policy or authorize writes. Tool invocation shall use an independent permission check."
+    },
+    {
+      "id": "CG-RAG-008",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "The AI integration shall support evidence-linked answers and an insufficient-evidence response. A verifier may assess whether claims are supported, but an LLM verifier's agreement shall not be described as proof of truth."
+    },
+    {
+      "id": "CG-RAG-009",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "Retrieval and answer caches shall bind tenant, authorization scope, policy epoch, source publication revision, model revision, query and temporal constraints. Permission changes shall invalidate or deny access to affected cached outputs."
+    },
+    {
+      "id": "CG-RAG-010",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.1",
+      "status": "not_started",
+      "tests": [],
+      "text": "The evaluation suite shall separately measure exact-search correctness, ANN recall, retrieval relevance, temporal correctness, citation validity, claim support, contradiction handling and correct abstention. It shall include adversarial permissions and prompt-injection cases."
+    },
+    {
+      "id": "CG-RAG-011",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.5",
+      "status": "not_started",
+      "tests": [],
+      "text": "The qualification corpus shall contain at least 2,000 reviewed queries with required cohorts for exact identifiers, tables, numeric calculations, multi-hop relationships, historical corrections, contradictions, no-answer items, selective permissions and supported languages. Each required critical cohort shall contain at least 100 items unless an independently reviewed corpus limitation requires a separate release restriction."
+    },
+    {
+      "id": "CG-RAG-012",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.5",
+      "status": "not_started",
+      "tests": [],
+      "text": "Assured qualification shall meet the strengthened evidence and claim-support targets, with confidence intervals, answerable coverage and cohort results. A passing aggregate shall not override a failing mandatory security, historical or numerical cohort."
+    },
+    {
+      "id": "CG-RAG-013",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.5",
+      "status": "not_started",
+      "tests": [],
+      "text": "Optimization acceptance shall compare the same held-out workload against the strongest accepted simple baseline. The default cost objective shall be at least 30 percent lower model-token consumption or external-model cost per correctly supported answer with no more than a 0.01 absolute reduction in required evidence recall and without violating any quality floor. If that objective is not met, report the actual tradeoff and leave the cost optimization unqualified."
+    },
+    {
+      "id": "CG-RAG-014",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.5",
+      "status": "not_started",
+      "tests": [],
+      "text": "Cache and incremental-indexing evaluations shall report hit rate, invalidation latency, stale-hit rejection, re-embedding work avoided, storage overhead and worst-case miss behavior. A warm-cache latency shall not be advertised as the latency of an uncached arbitrary question."
+    },
+    {
+      "id": "CG-RAG-015",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "19.5",
+      "status": "not_started",
+      "tests": [],
+      "text": "Freshness shall be measured from source capture through publication and index coverage, with separate p50, p95 and p99 lag. A proposed normal-load target is publication within 60 seconds after derivations are available and structured or exact-delta visibility on the next admitted committed-snapshot query. External OCR and embedding time shall be included in the full source-to-search measurement and shall never be represented as zero."
+    },
+    {
+      "id": "CG-REL-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "22",
+      "status": "not_started",
+      "tests": [],
+      "text": "Runtime state shall distinguish starting, recovering, ready, degraded, read-only, quarantined and stopping. Readiness shall reflect the permitted operations in each state, including key availability and required durability."
+    },
+    {
+      "id": "CG-REL-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "22",
+      "status": "not_started",
+      "tests": [],
+      "text": "Worker restart shall have a budget, backoff and escalation path. Storage invariant failures shall quarantine the affected database; they shall not be handled by repeatedly restarting a query task against unvalidated state."
+    },
+    {
+      "id": "CG-REL-003",
+      "limitations": "manifest has sequence, count and checksum only: no database identity, WAL range or key references; online backup blocks writers",
+      "modules": [
+        "cdb-storage"
+      ],
+      "srs_section": "22",
+      "status": "partial",
+      "tests": [
+        "cdb-storage backup tests (4)"
+      ],
+      "text": "R1 shall provide consistent online backup with a manifest identifying data files, WAL coverage, key references, checksums, format and database identity. A backup shall be usable without the original running process."
+    },
+    {
+      "id": "CG-REL-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "22",
+      "status": "not_started",
+      "tests": [],
+      "text": "Point-in-time restore shall verify a base backup and its required log range, restore into an isolated identity and stop at the requested committed point. Recovery shall reconcile deletion and authorization state before restored data is exposed."
+    },
+    {
+      "id": "CG-REL-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "22",
+      "status": "not_started",
+      "tests": [],
+      "text": "Restore qualification shall include missing keys, missing WAL, corrupted backup objects, expired retention and partial downloads. Failed validation shall prevent a false successful restore response."
+    },
+    {
+      "id": "CG-REL-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "22",
+      "status": "not_started",
+      "tests": [],
+      "text": "R1 production HA shall use an explicitly selected and reviewed consensus protocol with durable membership, leader fencing, log conflict handling and snapshot installation. The original Raft work is a reference for these requirements, not proof that an implementation is correct. [S15]"
+    },
+    {
+      "id": "CG-REL-007",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "22",
+      "status": "not_started",
+      "tests": [],
+      "text": "Production success shall require persistence under the selected protocol on the required durable voting quorum. The default HA configuration shall use at least three full durable voters across the qualified independent failure domains. A witness without the required recoverable data shall not be counted as an equivalent durable data replica. An isolated minority shall not acknowledge quorum-durable writes."
+    },
+    {
+      "id": "CG-REL-008",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "22",
+      "status": "not_started",
+      "tests": [],
+      "text": "R1 production HA shall fence stale leaders and duplicate storage identities. Failover, membership change and restore shall not create two independently acknowledged histories for the same database identity."
+    },
+    {
+      "id": "CG-REL-009",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "22",
+      "status": "not_started",
+      "tests": [],
+      "text": "Production HA reads shall declare leader-linearizable, snapshot or explicitly bounded-stale consistency. Read-your-write requests shall include a minimum committed position; a lagging replica shall wait, route or fail."
+    },
+    {
+      "id": "CG-REL-010",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "22",
+      "status": "not_started",
+      "tests": [],
+      "text": "Replica lag, backup lag, recovery position, scrub results and last successful restore drill shall be observable. Replication shall not replace independent retention and restore testing."
+    },
+    {
+      "id": "CG-ROL-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "31",
+      "status": "not_started",
+      "tests": [],
+      "text": "Production migration shall include source inventory, type mapping, count and checksum reconciliation, authorization mapping, CDC handoff and a customer-specific acceptance workload."
+    },
+    {
+      "id": "CG-ROL-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "31",
+      "status": "not_started",
+      "tests": [],
+      "text": "Shadow operation shall compare authoritative query and mutation outcomes without allowing an unqualified duplicate write path to create real external side effects."
+    },
+    {
+      "id": "CG-ROL-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "31",
+      "status": "not_started",
+      "tests": [],
+      "text": "Cutover shall define the authoritative writer, freeze or replication position, reconciliation result, traffic switch and rollback point. Two independent writers shall not be enabled accidentally."
+    },
+    {
+      "id": "CG-ROL-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "31",
+      "status": "not_started",
+      "tests": [],
+      "text": "Storage and API upgrades shall publish compatibility windows and migration procedures. An irreversible format transition shall have a tested backup and restore route before activation."
+    },
+    {
+      "id": "CG-ROL-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "31",
+      "status": "not_started",
+      "tests": [],
+      "text": "Pilot exit shall require no unresolved critical data-integrity or isolation defect, successful recovery drills, passing capacity and quality targets, current runbooks and an approved owner for ongoing operations."
+    },
+    {
+      "id": "CG-SAF-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "The shared trusted core shall have a no_std-compatible build and shall not depend on a general-purpose allocator in its qualified runtime path. Core buffers, transaction slots, authorization workspaces, WAL descriptors and critical result arenas shall be reserved before that path becomes active."
+    },
+    {
+      "id": "CG-SAF-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "Post-initialization heap allocation in the qualified core path shall be prohibited and verified by link and dependency analysis, allocator instrumentation and maximum-load tests. Networking and model libraries outside that boundary may use bounded allocation only under the declared process budget. Product claims shall identify this exact boundary."
+    },
+    {
+      "id": "CG-SAF-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "Every admitted core operation shall have explicit bounds for steps, records, bytes, edges, vector comparisons, output and resource holds. Resource reservation shall precede execution. Exhaustion shall return the specified bounded response and preserve committed state."
+    },
+    {
+      "id": "CG-SAF-004",
+      "limitations": "unsafe_code is forbidden workspace-wide; third-party crates not reviewed",
+      "modules": [
+        "workspace lints"
+      ],
+      "srs_section": "6.3",
+      "status": "partial",
+      "tests": [
+        "clippy"
+      ],
+      "text": "Critical-core modules shall prohibit unsafe code where feasible. Necessary platform and foreign-function operations shall be isolated behind reviewed safe interfaces with explicit invariants, fault behavior and complementary proof and test evidence."
+    },
+    {
+      "id": "CG-SAF-005",
+      "limitations": "checked decoding, bounds before allocation; unwrap/expect/panic denied by lint; indexing is only warned",
+      "modules": [
+        "cdb-codec",
+        "cdb-wal",
+        "cdb-storage"
+      ],
+      "srs_section": "6.3",
+      "status": "partial",
+      "tests": [
+        "decoder tests"
+      ],
+      "text": "Core arithmetic shall use checked operations and declared overflow behavior. Parsing and encoding shall reject invalid lengths, counters, offsets and state transitions without panic, unchecked indexing or unbounded recursive execution."
+    },
+    {
+      "id": "CG-SAF-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "Fault containment shall prevent a failed query, model worker or connector from invalidating the committed state or another tenant's authority. A failure that may invalidate shared state shall quarantine that scope and invoke validated recovery rather than resume it blindly."
+    },
+    {
+      "id": "CG-SAF-007",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "Target-specific deadlines and worst-case execution arguments shall include scheduling, interrupts, cache behavior, storage and other interference assumptions. Cloud latency qualification shall report measured service percentiles and shall not substitute them for an airborne hard-deadline argument."
+    },
+    {
+      "id": "CG-SAF-008",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "The overrun response shall be defined for each operation and profile. It shall preserve data and authorization invariants, bound cancellation and release resources. An arbitrary infinite abort loop shall not be a default fault response."
+    },
+    {
+      "id": "CG-SAF-009",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "Watchdogs and supervisors shall use progress measures and bounded recovery budgets. They shall distinguish slow external dependencies from internal deadlock and prevent restart storms, repeated corruption replay and unsafe duplicate leadership."
+    },
+    {
+      "id": "CG-SAF-010",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.3",
+      "status": "not_started",
+      "tests": [],
+      "text": "Changing memory capacities or critical-core limits shall require a validated configuration and affected timing and resource checks. Reconfiguration shall not introduce hidden unbounded allocation into the qualified core path."
+    },
+    {
+      "id": "CG-SCP-001",
+      "limitations": "tests pass (2026-10-25); no authentication",
+      "modules": [
+        "cdb-codec",
+        "cdb-auth",
+        "cdb-storage"
+      ],
+      "srs_section": "3",
+      "status": "partial",
+      "tests": [
+        "cdb-storage::tenants_are_isolated",
+        "cdb-auth::denies_cross_tenant"
+      ],
+      "text": "The engine shall support multiple tenants and a single-enterprise configuration using the same isolation mechanisms. A single-tenant installation shall not implicitly disable authentication or authorization."
+    },
+    {
+      "id": "CG-SCP-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "3",
+      "status": "not_started",
+      "tests": [],
+      "text": "R1 shall support relational tables, typed entities and properties, JSON documents, key-value operations, directed edges, timestamped samples and exact structured queries. Optional AI1 shall add embeddings, explicitly approximate vector search and RAG evidence retrieval."
+    },
+    {
+      "id": "CG-SCP-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "3",
+      "status": "not_started",
+      "tests": [],
+      "text": "R1 shall provide a Rust library API, a Rust client SDK, versioned data APIs, a defined PostgreSQL protocol and SQL surface, setup and administration tooling, backup and restore, and auditable operations. Standard client connections shall allow applications written in other languages to use the database."
+    },
+    {
+      "id": "CG-SCP-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "3",
+      "status": "not_started",
+      "tests": [],
+      "text": "R1 shall include the mandatory assured core and the production HA implementation. AI1 and F1 are optional functions with their own activation tests. E1 and A1 add target evidence. R2 may add capacity capabilities. An ordinary business application shall require no LLM, embedding model, vector index or model-provider account."
+    },
+    {
+      "id": "CG-SCP-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "3",
+      "status": "not_started",
+      "tests": [],
+      "text": "The capability manifest shall declare exclusions, including unsupported PostgreSQL extensions, unsupported distributed transactions, unsupported historical ANN modes and unqualified hardware combinations."
+    },
+    {
+      "id": "CG-SEC-001",
+      "limitations": "password users only; no service/device/connector identities or federation",
+      "modules": [
+        "cdb-identity"
+      ],
+      "srs_section": "20",
+      "status": "partial",
+      "tests": [
+        "cdb-identity tests"
+      ],
+      "text": "The engine shall authenticate human, application, connector, device and administrator identities through documented mechanisms. Short-lived service credentials and enterprise identity federation should be preferred where supported."
+    },
+    {
+      "id": "CG-SEC-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "20",
+      "status": "not_started",
+      "tests": [],
+      "text": "Authorization shall combine role permissions with relevant attributes such as tenant, data owner, compartment, purpose and environment. All supported read and write routes shall use default-deny behavior."
+    },
+    {
+      "id": "CG-SEC-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "20",
+      "status": "not_started",
+      "tests": [],
+      "text": "A multi-level policy shall represent classification level and compartments as a defined policy relation, not a single numeric less-than comparison. Read, write, downgrade and cross-domain transfer rules shall be specified and tested independently."
+    },
+    {
+      "id": "CG-SEC-004",
+      "limitations": "primary records and indexes only; caches, logs, backups, exports not covered",
+      "modules": [
+        "cdb-storage",
+        "cdb-sql"
+      ],
+      "srs_section": "20",
+      "status": "partial",
+      "tests": [
+        "tenants_are_isolated",
+        "tenants_cannot_see_each_others_tables",
+        "pg authentication_failures_and_tenant_isolation"
+      ],
+      "text": "Tenant isolation shall cover primary records, indexes, caches, temporary files, search statistics, query plans, traces, logs, backups and administrative exports. No globally cached object shall reuse another tenant's authorization context."
+    },
+    {
+      "id": "CG-SEC-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "20",
+      "status": "not_started",
+      "tests": [],
+      "text": "Current authorization shall govern historical queries by default. A privileged audit mode may reconstruct past policy only through a separately granted capability and an auditable explicit request."
+    },
+    {
+      "id": "CG-SEC-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "20",
+      "status": "not_started",
+      "tests": [],
+      "text": "Revocation shall increment a policy epoch, invalidate affected grants and stop subsequent disclosures after the revocation barrier. Long-running and streaming requests shall revalidate at bounded output boundaries; bytes already disclosed cannot be recalled."
+    },
+    {
+      "id": "CG-SEC-007",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "20",
+      "status": "not_started",
+      "tests": [],
+      "text": "Read and mutation permissions shall be independent. Applications permitted to retrieve evidence shall not receive schema, administration, export or destructive privileges by default."
+    },
+    {
+      "id": "CG-SEC-008",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "20",
+      "status": "not_started",
+      "tests": [],
+      "text": "Query plans, counts, error messages and timing shall be reviewed for information disclosure. Shared indexes shall not be advertised as covert-channel-free; stronger threat models shall use separate processes, stores or approved hardware partitions."
+    },
+    {
+      "id": "CG-SEC-009",
+      "limitations": "connection limit and per-user lockout; no query-cost or tenant quotas",
+      "modules": [
+        "cdb-server",
+        "cdb-identity"
+      ],
+      "srs_section": "20",
+      "status": "partial",
+      "tests": [
+        "pg connection_limit",
+        "lockout tests"
+      ],
+      "text": "Network listeners, authentication attempts, query cost, tenant consumption and administrative operations shall have rate limits and quotas. Resource exhaustion shall cause bounded rejection rather than unbounded queuing."
+    },
+    {
+      "id": "CG-SEC-010",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "20",
+      "status": "not_started",
+      "tests": [],
+      "text": "Administrative changes shall use a restricted management interface with explicit roles and audit events. Privilege elevation, cross-tenant support access and policy downgrades shall require the deployment's recorded approval policy."
+    },
+    {
+      "id": "CG-SEC-011",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "20",
+      "status": "not_started",
+      "tests": [],
+      "text": "Security-relevant events shall identify actor, tenant, action, object scope, outcome, time, policy epoch and trace reference. Logs shall avoid plaintext secrets, unrestricted document contents and sensitive vectors."
+    },
+    {
+      "id": "CG-SEC-012",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "20",
+      "status": "not_started",
+      "tests": [],
+      "text": "A compromised tenant shall not gain arbitrary file access, host shell execution or unrestricted network access through SQL functions, importers or extensions. R1 shall exclude arbitrary native user-defined code from the trusted database process."
+    },
+    {
+      "id": "CG-SET-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "5",
+      "status": "not_started",
+      "tests": [],
+      "text": "R1 shall provide a guided CLI or setup utility and a short graphical onboarding path where a management UI is supplied. Each path shall offer a documented default configuration for an ordinary application database."
+    },
+    {
+      "id": "CG-SET-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "5",
+      "status": "not_started",
+      "tests": [],
+      "text": "The supported local path shall start from a clean data directory on a published supported environment. The proposed starter qualification environment is 2 vCPU, 4 GiB RAM, 20 GiB available persistent storage and a 100 Mbps network, with a supported OS and required container runtime already available. The hosted path shall start from a new authorized project using the supported deployment mechanism. A release shall identify which paths meet the ten-minute target and publish measured download size and environment conditions."
+    },
+    {
+      "id": "CG-SET-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "5",
+      "status": "not_started",
+      "tests": [],
+      "text": "Successful setup shall create an authenticated instance, persistent data location, database, application role, connection string, health endpoints and verified sample transaction. All ten-minute qualification trials shall exercise these outcomes."
+    },
+    {
+      "id": "CG-SET-004",
+      "limitations": "TLS required by default, loopback-only plaintext, SCRAM; no admin MFA, no artifact signature verification, no FIPS",
+      "modules": [
+        "cdb-server;cdb-identity"
+      ],
+      "srs_section": "5",
+      "status": "partial",
+      "tests": [
+        "cdb-server::tests::pg::plaintext_is_refused_when_tls_is_configured"
+      ],
+      "text": "Setup shall enforce secure defaults: authenticated listeners, unique credentials, separate administrator and application identities, safe network binding, approved cryptography and encrypted public connections. It shall enroll administrator multifactor authentication for remote management and verify artifact signatures. Secrets shall not enter persistent diagnostics or example repositories."
+    },
+    {
+      "id": "CG-SET-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "5",
+      "status": "not_started",
+      "tests": [],
+      "text": "The default wizard shall ask only for information needed to establish ownership, deployment location and the first database. It shall not require choosing page size, WAL segment size, allocator, vector index parameters, graph topology or an LLM provider."
+    },
+    {
+      "id": "CG-SET-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "5",
+      "status": "not_started",
+      "tests": [],
+      "text": "Sensible initial limits shall be derived from measured available memory, CPU and storage. The wizard shall show the selected resource envelope and allow later tuning without requiring a reinstall."
+    },
+    {
+      "id": "CG-SET-007",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "5",
+      "status": "not_started",
+      "tests": [],
+      "text": "First application connection shall offer copyable redacted examples and a separately protected full connection string. Documentation shall include SQL, Rust and the tested JavaScript and Python client paths."
+    },
+    {
+      "id": "CG-SET-008",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "5",
+      "status": "not_started",
+      "tests": [],
+      "text": "Setup shall detect occupied ports, insufficient disk, unwritable directories, unsupported CPU features, missing prerequisites and failed network access before reporting success. Errors shall name an actionable fix in plain language."
+    },
+    {
+      "id": "CG-SET-009",
+      "limitations": "init-admin refuses to create a second administrator; no full setup flow",
+      "modules": [
+        "cdb-cli"
+      ],
+      "srs_section": "5",
+      "status": "partial",
+      "tests": [
+        "manual"
+      ],
+      "text": "Initialization and retries shall be idempotent. Re-running setup shall detect existing data, preserve it and avoid creating a second unintended administrator or overwriting credentials without an explicit authorized action."
+    },
+    {
+      "id": "CG-SET-010",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "5",
+      "status": "not_started",
+      "tests": [],
+      "text": "The setup flow shall run a create-write-read-restart-read verification against persistent storage. It shall display a usable state only after this verification passes or clearly identify an unverified external dependency."
+    },
+    {
+      "id": "CG-SET-011",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "5",
+      "status": "not_started",
+      "tests": [],
+      "text": "The initial management view or CLI status shall expose connection status, storage location, database version, current limits, backup state and a clear next action. A user shall be able to inspect tables and records without understanding graph or vector terminology."
+    },
+    {
+      "id": "CG-SET-012",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "5",
+      "status": "not_started",
+      "tests": [],
+      "text": "A local development distribution shall be usable without an external model account or cloud account. Where the selected hosted path requires platform credentials or billing, the prerequisite shall be explicit before timing begins."
+    },
+    {
+      "id": "CG-SET-013",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "5",
+      "status": "not_started",
+      "tests": [],
+      "text": "Setup shall configure or offer an initial backup destination and visibly state its protection scope. A local backup on the same disk shall not be described as protection against disk or regional loss. A failed optional remote backup configuration shall remain visible after the database becomes usable."
+    },
+    {
+      "id": "CG-SET-014",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "5",
+      "status": "not_started",
+      "tests": [],
+      "text": "Setup qualification shall use at least 20 participants familiar with application development but new to ChronosGraph, on each advertised setup path. At least 90 percent shall achieve all required outcomes within ten minutes without staff intervention. Report failures, abandoned attempts, median, p90 and environment conditions."
+    },
+    {
+      "id": "CG-SET-015",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "5",
+      "status": "not_started",
+      "tests": [],
+      "text": "A scripted clean-environment smoke test shall repeat the same functional setup on every release candidate. Timed human trials shall be repeated after material onboarding changes and before a new setup path receives the ten-minute claim."
+    },
+    {
+      "id": "CG-SET-016",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "5",
+      "status": "not_started",
+      "tests": [],
+      "text": "Enabling optional graph, search, vector or RAG features shall be a guided later operation that preserves existing tables, transactions, roles and backups. An application shall not need to rebuild its database to add a supported access model."
+    },
+    {
+      "id": "CG-SET-017",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "5",
+      "status": "not_started",
+      "tests": [],
+      "text": "Setup shall offer development and production HA topologies using the same assured engine. Mandatory authentication, cryptography, isolation and release verification shall remain enabled in both. The production path shall provision or connect the qualified redundant storage topology and verify readiness. Actual system authorization and airborne installation approval shall remain separately recorded activities."
+    },
+    {
+      "id": "CG-SET-018",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "5",
+      "status": "not_started",
+      "tests": [],
+      "text": "The wizard shall offer a platform selector and provision the required compute, durable storage connection, secrets and endpoints for each advertised path. Existing-store and fresh-full-stack setup shall be timed separately; a fresh-full-stack claim shall include provisioning every required storage service and network dependency."
+    },
+    {
+      "id": "CG-STO-001",
+      "limitations": "frames carry length and CRC only: no format version, incarnation, transaction id or record type yet",
+      "modules": [
+        "cdb-wal"
+      ],
+      "srs_section": "12",
+      "status": "partial",
+      "tests": [
+        "cdb-wal tests"
+      ],
+      "text": "WAL frames shall contain format version, bounded length, database incarnation, transaction ID, ordering information, record type and integrity checks. Replay shall validate framing and bounds before applying data."
+    },
+    {
+      "id": "CG-STO-002",
+      "limitations": "sync_data on every append; directory sync only on Unix checkpoints; no Windows directory sync",
+      "modules": [
+        "cdb-wal"
+      ],
+      "srs_section": "12",
+      "status": "partial",
+      "tests": [
+        "cdb-wal fault_tests"
+      ],
+      "text": "A durable-local acknowledgement shall require successful file synchronization or an equivalent verified persistence operation. File creation, rename and manifest publication shall include required directory synchronization for the supported filesystem contract. [S11]"
+    },
+    {
+      "id": "CG-STO-003",
+      "limitations": "failed sync/short write never acknowledged and poisons the log; disk-full and delayed writeback errors not exercised",
+      "modules": [
+        "cdb-wal"
+      ],
+      "srs_section": "12",
+      "status": "partial",
+      "tests": [
+        "cdb-wal::fault_tests",
+        "cdb-storage::fault_tests"
+      ],
+      "text": "Short writes, interrupted calls, out-of-space errors and delayed writeback failures shall be handled explicitly. A failed persistence operation shall never be reported as a durable commit."
+    },
+    {
+      "id": "CG-STO-004",
+      "limitations": "single-file checkpoint via rename, no manifest of a file set",
+      "modules": [
+        "cdb-storage"
+      ],
+      "srs_section": "12",
+      "status": "partial",
+      "tests": [
+        "cdb-storage::checkpoint_tests"
+      ],
+      "text": "Checkpoint installation shall publish a complete, verified file set through a crash-safe manifest transition. WAL needed by the last recoverable checkpoint shall not be deleted before the replacement checkpoint is durable and validated."
+    },
+    {
+      "id": "CG-STO-005",
+      "limitations": "torn tail discarded, mid-log corruption refused; no quarantine state or verified repair",
+      "modules": [
+        "cdb-wal"
+      ],
+      "srs_section": "12",
+      "status": "partial",
+      "tests": [
+        "cdb-wal tests",
+        "cdb-storage::checkpoint_tests"
+      ],
+      "text": "Recovery shall apply complete committed transactions exactly once within the engine's log semantics. A valid incomplete final transaction may be discarded; corruption inside a sealed or previously committed log range shall trigger quarantine and recovery, not silent truncation."
+    },
+    {
+      "id": "CG-STO-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "12",
+      "status": "not_started",
+      "tests": [],
+      "text": "Block checksums shall detect accidental corruption on read, replay, backup verification and scrub. Authentication tags shall provide cryptographic integrity where encryption requires it. Checksums shall not be described as protection against a malicious writer."
+    },
+    {
+      "id": "CG-STO-007",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "12",
+      "status": "not_started",
+      "tests": [],
+      "text": "The engine shall verify any repair source by database identity, committed position and integrity evidence. Without a valid source, it shall return DATA_CORRUPT and quarantine the affected scope."
+    },
+    {
+      "id": "CG-STO-008",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "12",
+      "status": "not_started",
+      "tests": [],
+      "text": "Storage format documentation shall specify page and extent formats, maximum record size, compression, checksums, encryption metadata and forward-compatibility rules. Page size shall be selected by measurement and target support rather than equated with MMU page size."
+    },
+    {
+      "id": "CG-STO-009",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "12",
+      "status": "not_started",
+      "tests": [],
+      "text": "Optional direct I/O shall detect platform support and alignment requirements. A configured fallback shall be observable and shall preserve correctness. The engine shall not mix overlapping buffered, mapped and direct access without a validated coherence design. [S05]"
+    },
+    {
+      "id": "CG-STO-010",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "12",
+      "status": "not_started",
+      "tests": [],
+      "text": "Compaction shall preserve visible versions, tombstones and policy metadata until their retention conditions expire. It shall use throttling, free-space reserves and atomic installation; deletion during compaction shall not resurrect after restart."
+    },
+    {
+      "id": "CG-STO-011",
+      "limitations": "exclusive data-directory lock only; no format, key or ownership validation",
+      "modules": [
+        "cdb-storage"
+      ],
+      "srs_section": "12",
+      "status": "partial",
+      "tests": [
+        "cdb-storage::lock_tests"
+      ],
+      "text": "Startup shall obtain an exclusive writer identity and validate data-directory ownership, format, keys, recovery position and configuration before becoming ready. Concurrent incompatible writers shall be rejected."
+    },
+    {
+      "id": "CG-STO-012",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "12",
+      "status": "not_started",
+      "tests": [],
+      "text": "The engine shall monitor WAL backlog, compaction debt, oldest pinned snapshot, free space and write amplification. Admission shall reduce or stop writes before reserves needed for recovery are exhausted."
+    },
+    {
+      "id": "CG-SUP-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Builds shall use pinned and integrity-verified source, compiler, linker, dependencies, generated code and model artifacts. The release shall include an SBOM, dependency licenses, provenance and an inventory of unsafe and native-code boundaries."
+    },
+    {
+      "id": "CG-SUP-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "The project shall demonstrate reproducible build results in an independent clean environment or explain and verify any unavoidable nondeterministic output. Executable payload digests and signature verification shall be mandatory before deployment activation."
+    },
+    {
+      "id": "CG-SUP-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Release signing authority shall be separated from ordinary code contribution. Signing keys shall have protected custody, audited use, rotation and revocation procedures. A rollback shall also verify the chosen artifact and its schema and key compatibility."
+    },
+    {
+      "id": "CG-SUP-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "Dependency, model-weight and compiler changes shall undergo impact analysis, advisory review, license checks and affected security, proof, recovery and quality tests. Automatic updates shall not bypass qualification."
+    },
+    {
+      "id": "CG-SUP-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "The project shall define vulnerability intake, triage, patch and disclosure procedures. Proposed response objectives are immediate containment or disablement for an actively exploited critical path, a reviewed mitigation within 24 hours and a qualified fix within seven calendar days where practicable; missed objectives require documented escalation and production risk disposition."
+    },
+    {
+      "id": "CG-SUP-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "A rollback shall not restore revoked credentials, deleted access, vulnerable policy or reused cryptographic nonces. The rollback plan shall account for persisted state and current security decisions independently of executable version."
+    },
+    {
+      "id": "CG-SUP-007",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "The supported-release policy shall identify security maintenance duration, patch channels, incompatible changes and end-of-support handling. Operators shall receive actionable status without needing access to internal build systems."
+    },
+    {
+      "id": "CG-SUP-008",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "6.4",
+      "status": "not_started",
+      "tests": [],
+      "text": "A release shall include an independently reviewed assurance summary identifying passing evidence, unresolved noncritical findings, approved operating assumptions and the exact claims permitted for that version. Marketing and deployment screens shall use that scope."
+    },
+    {
+      "id": "CG-TIM-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "17",
+      "status": "not_started",
+      "tests": [],
+      "text": "The engine shall distinguish system commit order, source event time, ingestion time and business valid time. UTC timestamps shall carry declared resolution and supported range; resolution shall not be represented as clock accuracy."
+    },
+    {
+      "id": "CG-TIM-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "17",
+      "status": "not_started",
+      "tests": [],
+      "text": "Bitemporal records shall support system history and valid-time intervals with documented half-open interval semantics. Corrections shall create new system history while retaining the corrected valid-time meaning."
+    },
+    {
+      "id": "CG-TIM-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "17",
+      "status": "not_started",
+      "tests": [],
+      "text": "A commit-sequence query shall reproduce a retained committed snapshot. A wall-clock historical query shall disclose its timestamp-to-commit mapping, resolution and applicable clock uncertainty."
+    },
+    {
+      "id": "CG-TIM-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "17",
+      "status": "not_started",
+      "tests": [],
+      "text": "Late, duplicate and out-of-order samples shall follow a configured acceptance window, deduplication key and correction policy. Data outside the window shall be rejected or routed to a visible late-data path."
+    },
+    {
+      "id": "CG-TIM-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "17",
+      "status": "not_started",
+      "tests": [],
+      "text": "Time-series aggregation shall define window boundaries, missing samples, nulls, units, interpolation, arithmetic type and correction handling. Downsampled values shall retain their derivation and shall not replace retained raw data silently."
+    },
+    {
+      "id": "CG-TIM-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "17",
+      "status": "not_started",
+      "tests": [],
+      "text": "Retention shall distinguish raw samples, aggregates, source documents, embeddings, logs and financial records. Legal holds shall override automated expiry for the designated scopes."
+    },
+    {
+      "id": "CG-TIM-007",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "17",
+      "status": "not_started",
+      "tests": [],
+      "text": "Clock rollback, clock jumps, leap-time representation and counter exhaustion shall have defined behavior. Commit order shall remain valid without trusting wall-clock monotonicity."
+    },
+    {
+      "id": "CG-TXN-001",
+      "limitations": "atomic multi-key commit per statement or session; no graph/vector/idempotency records yet",
+      "modules": [
+        "cdb-storage"
+      ],
+      "srs_section": "11",
+      "status": "partial",
+      "tests": [
+        "cdb-storage tests"
+      ],
+      "text": "A successful atomic transaction shall make all included canonical changes visible together, or none visible. This includes configured uniqueness constraints, graph adjacency changes, tombstones, security metadata, idempotency records and index-maintenance intents."
+    },
+    {
+      "id": "CG-TXN-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "11",
+      "status": "not_started",
+      "tests": [],
+      "text": "Every read operation shall use a snapshot identified by database incarnation and commit sequence. Within a transaction, graph, vector, structured and temporal operators shall not independently advance the snapshot."
+    },
+    {
+      "id": "CG-TXN-003",
+      "limitations": "serializable by a single write gate; no independent reference-model history checker",
+      "modules": [
+        "cdb-storage"
+      ],
+      "srs_section": "11",
+      "status": "partial",
+      "tests": [
+        "concurrent_increments_do_not_lose_updates"
+      ],
+      "text": "R1 shall provide serializable read-write transactions within one database. Tests shall detect dirty reads, lost updates, write skew, phantom-dependent anomalies and inconsistent cross-model reads. Any weaker mode shall be separately named and explicitly selected."
+    },
+    {
+      "id": "CG-TXN-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "11",
+      "status": "not_started",
+      "tests": [],
+      "text": "Autocommit reads shall use a committed snapshot established after request admission. A transaction beginning after a successful committed write response shall observe that write, subject to its authorization and declared historical query semantics."
+    },
+    {
+      "id": "CG-TXN-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "11",
+      "status": "not_started",
+      "tests": [],
+      "text": "The commit response shall include transaction ID, commit sequence, database incarnation and durability mode. Success shall be sent only after the required persistence boundary and atomic visibility publication complete."
+    },
+    {
+      "id": "CG-TXN-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "11",
+      "status": "not_started",
+      "tests": [],
+      "text": "A timeout after a possible commit shall return an outcome-unknown error with a transaction or idempotency reference. Client retries shall be able to resolve the original result without duplicating the mutation."
+    },
+    {
+      "id": "CG-TXN-007",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "11",
+      "status": "not_started",
+      "tests": [],
+      "text": "Idempotency shall be scoped by tenant, principal or integration, operation and caller key. The key shall bind a canonical request hash; reuse with different content shall fail. Result retention shall be published, and business-critical uniqueness shall survive cache expiry."
+    },
+    {
+      "id": "CG-TXN-008",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "11",
+      "status": "not_started",
+      "tests": [],
+      "text": "Constraints shall validate against the transaction's read and write set and the defined serialization order. Uniqueness, endpoint existence and counter limits shall not rely solely on stale secondary indexes."
+    },
+    {
+      "id": "CG-TXN-009",
+      "limitations": "30 s transaction lifetime and 5 s gate wait; no row/byte/statement limits per transaction beyond MAX_OPS",
+      "modules": [
+        "cdb-storage"
+      ],
+      "srs_section": "11",
+      "status": "partial",
+      "tests": [
+        "interactive_tests"
+      ],
+      "text": "Transactions shall enforce deadlines and limits for rows, bytes, statements and snapshot age. On timeout or cancellation, an uncommitted transaction shall release gates and reservations; an already committed transaction shall remain committed."
+    },
+    {
+      "id": "CG-TXN-010",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "11",
+      "status": "not_started",
+      "tests": [],
+      "text": "R1 shall reject atomic transactions spanning independent databases or shards. R2 shall not advertise distributed serializability until the chosen cross-shard protocol, recovery and failure semantics have separate evidence."
+    },
+    {
+      "id": "CG-TXN-011",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "11",
+      "status": "not_started",
+      "tests": [],
+      "text": "Schema and authorization metadata changes shall have versioned ordering relative to data commits. Incompatible schema changes shall not partially affect an executing transaction."
+    },
+    {
+      "id": "CG-TXN-012",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "11",
+      "status": "not_started",
+      "tests": [],
+      "text": "Reclaiming old versions shall respect active snapshots, backup references, replica needs, retention and legal holds. A query outside the retained history shall return HISTORY_UNAVAILABLE rather than fabricate a past state."
+    },
+    {
+      "id": "CG-VEC-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "16",
+      "status": "not_started",
+      "tests": [],
+      "text": "A vector collection shall define model identity, model revision, dimension, precision, distance metric and normalization policy. Vectors from incompatible embedding spaces shall not be searched together without a tested transformation."
+    },
+    {
+      "id": "CG-VEC-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "16",
+      "status": "not_started",
+      "tests": [],
+      "text": "Ingestion shall reject unsupported dimensions, non-finite values and invalid normalized vectors. Cosine search shall define behavior for zero-norm inputs. Exact distance functions shall have declared numeric tolerances."
+    },
+    {
+      "id": "CG-VEC-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "16",
+      "status": "not_started",
+      "tests": [],
+      "text": "The engine shall provide exact top-k search as a reference and explicitly approximate indexed search. Results shall state the mode, distance metric, index generation and any applicable budget limitation."
+    },
+    {
+      "id": "CG-VEC-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "16",
+      "status": "not_started",
+      "tests": [],
+      "text": "Approximate search shall expose bounded tuning parameters and deterministic tie-breaking. Recall shall be evaluated against an exact oracle on the same authorized snapshot, including selective filters, deletions and skewed tenants."
+    },
+    {
+      "id": "CG-VEC-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "16",
+      "status": "not_started",
+      "tests": [],
+      "text": "Authorization filtering shall prevent unauthorized content from reaching result assembly, rerankers or external models. Search shall account for filtering when collecting candidates; returning fewer than k items shall disclose whether eligible matches were exhausted or the search budget was exhausted."
+    },
+    {
+      "id": "CG-VEC-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "16",
+      "status": "not_started",
+      "tests": [],
+      "text": "Quantization and reduced-precision indexes shall be optional and identified in the response. The team shall measure recall and ranking changes before enabling them for a collection."
+    },
+    {
+      "id": "CG-VEC-007",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "16",
+      "status": "not_started",
+      "tests": [],
+      "text": "Model upgrades shall create a new embedding space or generation with explicit re-embedding progress and atomic activation. Old and new embeddings shall not be blended into a single unlabeled score distribution."
+    },
+    {
+      "id": "CG-VRF-001",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "28",
+      "status": "not_started",
+      "tests": [],
+      "text": "The test repository shall contain small independent reference implementations for exact vector distances, temporal visibility, graph traversal and transaction outcome checking. Tests shall compare behavior rather than repeat production implementation details."
+    },
+    {
+      "id": "CG-VRF-002",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "28",
+      "status": "not_started",
+      "tests": [],
+      "text": "Crash testing shall terminate or fault the process before and after every persistence and publication boundary. Recovery shall preserve all acknowledged commits and produce no partial committed transaction within the tested fault model."
+    },
+    {
+      "id": "CG-VRF-003",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "28",
+      "status": "not_started",
+      "tests": [],
+      "text": "Storage tests shall inject short writes, torn tails, corrupted blocks, delayed errors, failed synchronization, reordered completion and lost files through a faultable adapter. Hardware and hosted-volume qualification shall supplement simulated faults."
+    },
+    {
+      "id": "CG-VRF-004",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "28",
+      "status": "not_started",
+      "tests": [],
+      "text": "Isolation tests shall retain client histories and verify the stated serialization or linearizability contract where applicable. R1 production HA tests shall include partitions, leader change, clock jumps, membership change and restart."
+    },
+    {
+      "id": "CG-VRF-005",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "28",
+      "status": "not_started",
+      "tests": [],
+      "text": "Security tests shall cover every protocol surface, tenant crossing, current and historical authorization, cache reuse, exported data, revocation, SSRF, query injection, malformed files and hostile retrieved instructions."
+    },
+    {
+      "id": "CG-VRF-006",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "28",
+      "status": "not_started",
+      "tests": [],
+      "text": "Fuzzing shall target binary decoding, WAL recovery, SQL and wire parsing, vector metadata, compressed input, snapshots and continuation tokens. Crashes and excessive resource use shall be triaged as failures."
+    },
+    {
+      "id": "CG-VRF-007",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "28",
+      "status": "not_started",
+      "tests": [],
+      "text": "Formal work shall verify the mandatory critical-core property set allocated by CG-ASS, including key ordering, bounded arithmetic, transaction publication, authorization propagation and recovery transitions. Proof coverage, assumptions and unresolved properties shall remain visible; missing mandatory property evidence shall block qualification."
+    },
+    {
+      "id": "CG-VRF-008",
+      "limitations": "",
+      "modules": [],
+      "srs_section": "28",
+      "status": "not_started",
+      "tests": [],
+      "text": "Release evidence shall include control assessments, independent verification, structural coverage, proof results, allocator bounds, signed build provenance, benchmark manifests, HA fault histories, recovery drills, unsafe-code reviews, protocol conformance and rollback instructions. Missing mandatory assurance evidence or critical correctness and isolation defects shall block production qualification."
+    }
+  ]
+}

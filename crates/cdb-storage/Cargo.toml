@@ -14,3 +14,4 @@ cdb-types = { path = "../cdb-types" }
 cdb-codec = { path = "../cdb-codec" }
 cdb-wal = { path = "../cdb-wal" }
 cdb-auth = { path = "../cdb-auth" }
+sha2 = "0.10.9"

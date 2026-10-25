@@ -7,6 +7,7 @@
 //! TLS comes from rustls with the `ring` provider, which is **not** a FIPS 140-3
 //! validated module (CG-DOD-007 unmet).
 
+use cdb_audit::AuditLog;
 use cdb_identity::Identity;
 use cdb_pgwire::{read_initial, serve, Initial};
 use cdb_sql::Engine;
@@ -64,16 +65,22 @@ fn load_tls(cert: &Path, key: &Path) -> io::Result<Arc<rustls::ServerConfig>> {
         .map_err(|e| invalid(format!("invalid certificate: {e}")))?;
     let key = PrivateKeyDer::from_pem_file(key)
         .map_err(|e| invalid(format!("cannot read private key: {e}")))?;
-    let cfg = rustls::ServerConfig::builder()
-        .with_no_client_auth()
-        .with_single_cert(certs, key)
-        .map_err(|e| invalid(format!("certificate and key do not match: {e}")))?;
+    // CG-CRY-001: TLS 1.3 is the default server policy; no TLS 1.2 fallback is offered.
+    let cfg = rustls::ServerConfig::builder_with_provider(Arc::new(
+        rustls::crypto::ring::default_provider(),
+    ))
+    .with_protocol_versions(&[&rustls::version::TLS13])
+    .map_err(|e| invalid(format!("TLS configuration: {e}")))?
+    .with_no_client_auth()
+    .with_single_cert(certs, key)
+    .map_err(|e| invalid(format!("certificate and key do not match: {e}")))?;
     Ok(Arc::new(cfg))
 }
 
 /// A bound server.
 pub struct Server {
     engine: Arc<Engine>,
+    audit: Arc<AuditLog>,
     listener: TcpListener,
     tls: Option<Arc<rustls::ServerConfig>>,
     cfg: Config,
@@ -105,10 +112,17 @@ impl Server {
             return Err(invalid("max_connections must be at least 1"));
         }
         let engine = Engine::open(&cfg.data_dir).map_err(|e| io::Error::other(e.to_string()))?;
+        // A damaged audit chain refuses to start the server (fail closed).
+        let audit = AuditLog::open(&cfg.data_dir.join("audit.log"))
+            .map_err(|e| io::Error::other(format!("audit log: {e}")))?;
+        audit
+            .record("system", "server.start", "ok", "")
+            .map_err(|e| io::Error::other(format!("audit log: {e}")))?;
         let listener = TcpListener::bind(cfg.listen)?;
         listener.set_nonblocking(true)?;
         Ok(Server {
             engine: Arc::new(engine),
+            audit: Arc::new(audit),
             listener,
             tls,
             cfg,
@@ -150,10 +164,14 @@ impl Server {
         if self.active.fetch_add(1, Ordering::SeqCst) >= self.cfg.max_connections {
             self.active.fetch_sub(1, Ordering::SeqCst);
             eprintln!("connection from {peer} refused: connection limit reached");
+            let _ = self
+                .audit
+                .record("-", "connect", "denied", "connection limit reached");
             return;
         }
         let ctx = Ctx {
             engine: self.engine.clone(),
+            audit: self.audit.clone(),
             tls: self.tls.clone(),
             cfg: self.cfg.clone(),
             stop: self.stop.clone(),
@@ -177,6 +195,7 @@ impl Server {
 
 struct Ctx {
     engine: Arc<Engine>,
+    audit: Arc<AuditLog>,
     tls: Option<Arc<rustls::ServerConfig>>,
     cfg: Config,
     stop: Arc<AtomicBool>,
@@ -231,6 +250,12 @@ fn handle(stream: TcpStream, ctx: &Ctx) -> io::Result<()> {
             Initial::Cancel => return Ok(()),
             Initial::Startup(startup) => {
                 if ctx.tls.is_some() && !ctx.cfg.allow_plaintext {
+                    let _ = ctx.audit.record(
+                        &startup.user,
+                        "connect",
+                        "denied",
+                        "plaintext refused: TLS required",
+                    );
                     return fatal(&mut plain, "28000", "connection requires SSL/TLS");
                 }
                 timeouts.set_read_timeout(Some(ctx.cfg.idle_timeout))?;
@@ -249,7 +274,7 @@ fn run_session<S: Read + Write>(
         return fatal(stream, "57P01", "server is shutting down");
     }
     let identity = Identity::new(ctx.engine.store());
-    serve(stream, startup, &ctx.engine, &identity)
+    serve(stream, startup, &ctx.engine, &identity, &ctx.audit)
 }
 
 /// Write a self-signed certificate and key for development into `dir`

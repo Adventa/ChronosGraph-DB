@@ -22,7 +22,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, TryLockError};
 use std::time::{Duration, Instant};
 
+mod backup;
 mod checkpoint;
+
+pub use backup::{restore_backup, verify_backup, BackupInfo};
 
 /// Maximum operations in one transaction.
 pub const MAX_OPS: usize = 10_000;

@@ -1,0 +1,4710 @@
+ChronosGraph Software Requirements
+Specification
+
+Version 4.0 | 23 October 2026 | Document CG SRS 2026 004
+
+General purpose Rust database with mandatory high assurance and optimized
+RAG
+
+360 requirements | 34 sections | 23 acceptance scenarios | 41 primary references
+
+This specification defines the behavior, interfaces, operating limits and evidence required to build and qualify
+ChronosGraph. It is intended for Adventa's architects, Rust engineers, verification team, security team and
+deployment operators. ChronosGraph is a general-purpose, portable database for ordinary application development
+and production operations. It supports relational tables, JSON documents, key-value access, graph relationships,
+time-series records and optional vector search under a shared transaction and authorization boundary. A supported
+starter installation shall become usable within ten minutes. Deployment targets include Railway, Google Cloud Run
+and other major container platforms, with a topology matched to each platform's storage and networking
+capabilities. Separate execution profiles allow the same domain model to serve enterprise applications and
+bounded embedded workloads.
+
+Mandatory DoD-aligned security engineering and aerospace software assurance apply from the first release. They
+are requirements for the core, its adapters and its delivery process. The product shall also deliver a qualified
+high-availability deployment path targeting 99.999 percent availability, plus an optional RAG subsystem optimized
+for evidence quality, freshness, latency and cost. Ordinary database use shall require no AI service.
+
+Requirements describe intended product behavior. Product qualification requires implementation and recorded
+evidence. Actual defense-system authorization and airborne installation approval depend on the particular system
+and environment. A ten-minute installation configures a previously qualified distribution; it does not perform a new
+certification assessment. Product documentation shall identify the qualified version, profile and operating envelope
+for every published capability.
+
+Document handling shall follow the owning organization's approved policy. An authorized customer or government
+authority must determine any applicable Controlled Unclassified Information marking. An airborne system
+assurance process must determine the required software level. Neither designation follows from the choice of
+programming language. [S01, S02]
+
+ChronosGraph SRS 4.0 | 1
+
+Contents
+
+1 Purpose and requirement conventions
+
+2 Corrections to the earlier technical assumptions
+
+3 Product scope and deployment profiles
+
+4 General purpose database capabilities
+
+5 Ten minute setup and first application connection
+
+6 Mandatory security safety and assurance baseline
+
+7 Questions that determine the design
+
+8 Architecture and trust boundaries
+
+9 Adventa integration and Rust engineering requirements
+
+10 Canonical data model and binary encoding
+
+11 Transactions and snapshot semantics
+
+12 Write ahead logging and storage recovery
+
+13 Index consistency and historical coverage
+
+14 Query semantics and PostgreSQL interoperability
+
+15 Graph query requirements
+
+16 Optional vector and lexical search requirements
+
+17 Temporal and time series requirements
+
+18 Ingestion CDC and disconnected synchronization
+
+19 Optional RAG evidence and publication requirements
+
+20 Authentication authorization and tenant isolation
+
+21 Cryptography key management and deletion
+
+22 Dependability replication and disaster recovery
+
+23 Resource limits performance and concurrency
+
+24 Bounded edge and airborne execution
+
+25 Portable deployment and platform requirements
+
+26 Optional financial ledger extension
+
+27 Operations developer experience and administration
+
+28 Verification strategy and traceability
+
+29 Critical failure and edge case catalog
+
+30 Acceptance scenarios
+
+31 Delivery sequence and production adoption
+
+32 Decisions risks and required implementation artifacts
+
+33 Primary references
+
+34 Release traceability register
+
+ChronosGraph SRS 4.0 | 2
+
+1 Purpose and requirement conventions
+
+ChronosGraph shall provide a durable, access-controlled system of record for ERP, CRM, booking, inventory,
+e-commerce, workflow, SaaS, finance, IoT, reporting and AI applications. An application may use it entirely through
+ordinary tables and transactions, entirely through document or key-value APIs, or through a combination of
+supported models. One transaction can update structured rows, graph relationships, document revisions, vectors
+and temporal facts. The product shall let an application query these records at one consistent database snapshot,
+with explicit information about indexing coverage, source freshness and incomplete execution.
+
+The engine shall prioritize correct results, durable acknowledgements and enforceable isolation. Optimizations must
+preserve these properties. A unified engine can reduce synchronization work, but query planning, index
+maintenance, source ingestion and embedding generation still have measurable costs.
+
+The following conventions apply throughout this document:
+
+● Shall identifies an acceptance requirement. Should identifies a recommendation with a documented exception
+process. May identifies an optional capability.
+
+● R1 means the first general-purpose release, including mandatory high-assurance engineering, secure
+ten-minute setup, standalone use and a qualified production HA path. HA means the production topology
+targeting 99.999 percent availability. AI1 means optional search and RAG capabilities that inherit the same
+mandatory security and assurance rules. R2 means later capacity or cross-shard extensions; basic HA is not
+deferred to R2. E1 means target qualification of the bounded embedded build. F1 means the optional financial
+ledger extension. A1 means the actual airborne installation approval program, using the assurance evidence
+developed from R1.
+
+● A requirement applies to R1 unless it explicitly names a target-specific activity or optional function. ASS, DOD,
+SAF, SUP, SEC, CRY, VRF and common correctness requirements are mandatory from R1. VEC, LEX, RAG and OPT
+apply when AI1 is enabled. Every executable optional module must meet the same security and assurance rules
+before activation. E1 and A1 add target and installation evidence; they do not postpone core assurance.
+
+● A numerical target marked proposed qualification target is a design and test objective, not a measured result
+or an offered service commitment.
+
+● An unsupported operation shall fail with a documented error. It shall never be approximated silently when the
+request requires exact behavior.
+
+● Requirement identifiers are stable. A change to semantics requires a versioned decision record, updated tests
+and migration analysis.
+
+CG-GOV-001. Each release shall publish a capability manifest containing the supported profiles, protocol versions,
+SQL features, transaction isolation, durability modes, limits, platforms and known restrictions. Acceptance requires
+a manifest generated from the tested release configuration.
+
+CG-GOV-002. Every mandatory requirement shall map to an owner, verification method, executable test or review
+artifact, and release status. An unimplemented requirement shall prevent the affected capability from being
+described as production qualified.
+
+CG-GOV-003. Benchmarks and compliance statements shall identify their scope and supporting evidence.
+Certification, universal security, fixed concurrency, zero failure and zero hallucination claims shall not appear
+without evidence sufficient for the exact claim.
+
+2 Corrections to the earlier technical assumptions
+
+The original concept establishes a useful objective: consistent access to several related data models. The following
+corrections establish a sound engineering basis for that objective.
+
+Earlier assumption Revised engineering position
+
+A 34-byte key mathematically unifies all
+
+data models
+
+A composite key is an encoding and indexing choice. Atomic transactions, visibility
+
+rules and index coverage establish consistency. Tenant identity, record versioning and
+
+collision handling must also be represented.
+
+ChronosGraph SRS 4.0 | 3
+
+Earlier assumption Revised engineering position
+
+All related facts fit in one physical page
+Variable-size documents, vectors and high-degree graphs require multiple records and
+
+pages. One logical snapshot can span many reads.
+
+Rust establishes DO-178C Level A
+
+compliance
+
+Airborne software assurance requires lifecycle evidence and an agreed certification
+
+basis. Rust and static allocation can contribute to that evidence. [S01]
+
+Embassy is a certified RTOS
+
+Embassy provides embedded asynchronous programming libraries and runtime
+
+facilities. Its suitability and any qualification evidence must be assessed for the target.
+
+[S03]
+
+no_std prohibits heap allocation
+Allocator use and linked dependencies require separate restrictions and verification. An
+
+API type alone cannot prove that no indirect allocation occurs.
+
+Safe Rust makes the whole product
+
+immune to vulnerabilities
+
+Unsafe code, foreign functions, dependencies, logical errors, authorization mistakes
+
+and resource exhaustion remain relevant. [S04]
+
+A label inside a key prevents unauthorized
+
+cache or register access
+
+Software labels support authorization decisions. They do not establish hardware cache
+
+isolation or resistance to every side channel.
+
+O_DIRECT and io_uring bypass the kernel
+
+and guarantee durability
+
+Direct I/O and asynchronous submission are I/O mechanisms. Durability requires an
+
+explicit, tested persistence protocol. O_DIRECT alone does not provide O_SYNC
+
+guarantees. [S05]
+
+A checksum repairs corrupted data
+A checksum can detect some corruption. Repair requires a separately verified copy,
+
+replica or backup.
+
+A Bloom filter proves a key exists
+A correctly maintained Bloom filter can rule out membership, but a positive result
+
+requires checking the underlying data.
+
+Append-only storage cannot corrupt
+Torn writes, faulty devices, bugs and corrupted manifests remain possible. Recovery
+
+must validate transaction and file boundaries.
+
+MVCC or lock-free structures imply
+
+serializability
+
+Isolation depends on transaction scheduling and conflict handling. Concurrent
+
+structures alone do not prevent write skew or phantoms.
+
+Zero allocation prevents overload
+Fixed pools can exhaust. Admission control and bounded queues must reject excess
+
+demand predictably.
+
+Packing time into a key gives perfect
+
+historical truth
+
+Commit order, valid time, event time, clock uncertainty and retention have different
+
+meanings. They require explicit semantics.
+
+A cryptography package makes the
+
+database FIPS validated
+
+Validation concerns a particular module, version, operational environment and
+
+approved mode. Application use must stay within that scope. [S06, S07]
+
+All memory and SSD copies can be erased
+
+in 2 milliseconds
+
+Sanitization depends on data locations, keys, media, backups and provider controls.
+
+Completion requires a verifiable lifecycle. [S08]
+
+Railway plan names imply published
+
+throughput and connection counts
+
+Actual allocations, storage limits and workload measurements determine capacity. The
+
+previous figures are unverified estimates.
+
+A shared database guarantees accurate
+
+generated answers
+
+Source quality, retrieval coverage, ranking and generation can still fail. Each stage
+
+requires its own evaluation. [S09]
+
+PostgreSQL already supports transactional vector use through extensions such as pgvector; comparisons shall not
+assume that every existing system has an asynchronous multi-database design. ChronosGraph shall demonstrate its
+advantages against a fair, configured baseline. [S10]
+
+3 Product scope and deployment profiles
+
+Profile Intended use Required execution model Qualification boundary
+
+CLOUD
+
+General application databases, SaaS,
+
+enterprise services, reporting and
+
+optional AI
+
+Bounded Rust core with qualified OS,
+
+networking and storage adapters
+
+Mandatory R1 assurance
+
+evidence and published
+
+service envelope
+
+REGULATED
+Financial, government or sensitive
+
+enterprise workloads
+
+Common mandatory controls plus
+
+deployment-specific policy, retention
+
+and hosting controls
+
+Complete applicable control
+
+mapping and accepted
+
+deployment evidence
+
+ChronosGraph SRS 4.0 | 4
+
+Profile Intended use Required execution model Qualification boundary
+
+EDGE
+Disconnected gateways, telemetry and
+
+local retrieval
+
+Fixed capacities, bounded work,
+
+target-specific storage adapters and
+
+optional no_std build
+
+E1 board, firmware, workload
+
+and resource envelope
+
+HA
+Production database service with
+
+continuity requirements
+
+Independent durable voting replicas,
+
+fencing, health routing and tested
+
+recovery
+
+Mandatory R1 production
+
+path with 99.999 percent
+
+availability target
+
+AIRBORNE
+A database component within a
+
+defined airborne system
+
+Common assured core, frozen
+
+capabilities, approved platform and
+
+bounded execution
+
+R1 core assurance evidence
+
+plus A1 system-specific
+
+acceptance
+
+All distributions share the mandatory high-assurance engineering baseline. Deployment profiles allocate additional
+environmental evidence and capabilities. A single-node development installation shall not be labeled HA-ready. An
+ordinary cloud container shall not be labeled a flight-control installation. The assurance case shall identify precisely
+which core properties and target evidence support each deployment.
+
+CG-SCP-001. The engine shall support multiple tenants and a single-enterprise configuration using the same
+isolation mechanisms. A single-tenant installation shall not implicitly disable authentication or authorization.
+
+CG-SCP-002. R1 shall support relational tables, typed entities and properties, JSON documents, key-value
+operations, directed edges, timestamped samples and exact structured queries. Optional AI1 shall add embeddings,
+explicitly approximate vector search and RAG evidence retrieval.
+
+CG-SCP-003. R1 shall provide a Rust library API, a Rust client SDK, versioned data APIs, a defined PostgreSQL
+protocol and SQL surface, setup and administration tooling, backup and restore, and auditable operations. Standard
+client connections shall allow applications written in other languages to use the database.
+
+CG-SCP-004. R1 shall include the mandatory assured core and the production HA implementation. AI1 and F1 are
+optional functions with their own activation tests. E1 and A1 add target evidence. R2 may add capacity capabilities.
+An ordinary business application shall require no LLM, embedding model, vector index or model-provider account.
+
+CG-SCP-005. The capability manifest shall declare exclusions, including unsupported PostgreSQL extensions,
+unsupported distributed transactions, unsupported historical ANN modes and unqualified hardware combinations.
+
+4 General purpose database capabilities
+
+ChronosGraph shall be usable as the primary application database without introducing graph, vector or AI concepts
+into a normal table-based application. The product shall present familiar database objects and workflows while
+maintaining a common underlying transaction, authorization and recovery model. Specialized access paths are
+optional features that an application enables when useful.
+
+Data model Ordinary application uses Required first-use experience
+
+Relational tables
+ERP, CRM, inventory, orders, booking and
+
+accounting records
+
+Create tables and constraints; connect an
+
+application; run typed SQL and transactions
+
+JSON documents
+Product catalogs, forms, content, configuration
+
+and variable business objects
+
+Store, update, filter and index documents
+
+without manual graph modeling
+
+Key-value
+Application settings, sessions, counters,
+
+deduplication and lookup data
+
+Typed get, put, delete, compare-and-set and
+
+bounded multi-key operations
+
+Graph
+Organizational relationships, dependencies,
+
+routes and relationship analysis
+
+Add typed relationships and run bounded
+
+traversals over existing records
+
+Time series and history
+IoT, audit, operational events, measurements
+
+and historical reporting
+
+Ingest timestamps, query ranges and aggregate
+
+retained data
+
+Optional vectors and lexical
+
+search
+
+Similarity search, recommendations, search and
+
+AI context
+
+Enable a collection or search index only when
+
+required
+
+Optional RAG integration Evidence retrieval and AI-assisted answers
+Attach the independent AI framework to
+
+authorized published data
+
+ChronosGraph SRS 4.0 | 5
+
+CG-GEN-001. R1 shall support databases, namespaces or schemas, tables, rows, columns, indexes, roles and grants
+through documented administration and SQL surfaces. Users shall not need to construct low-level
+entity-component keys to perform ordinary database work.
+
+CG-GEN-002. R1 relational operations shall support CREATE, ALTER and DROP for the published schema subset,
+INSERT, SELECT, UPDATE, DELETE and atomic upsert. ALTER behavior shall identify online operations, blocking
+changes and changes requiring migration.
+
+CG-GEN-003. Table schemas shall support declared types, NOT NULL, DEFAULT, primary keys, composite keys,
+UNIQUE, CHECK and foreign-key constraints. Constraint validation shall be transactional. Cascade and restrict
+actions shall have explicit semantics and bounded execution.
+
+CG-GEN-004. Relational queries shall support deterministic filtering, inner and left outer joins, grouping, HAVING,
+ordering, distinct results, pagination and core COUNT, SUM, MIN, MAX and AVG aggregates. Exact arithmetic and
+null semantics shall match the documented type contract.
+
+CG-GEN-005. Users shall be able to create indexes for equality, ordering and supported range or composite
+predicates. The planner shall choose a valid scan when an index is absent and explain why a query exceeds its
+configured budget.
+
+CG-GEN-006. Views, prepared statements, reusable query definitions and catalog introspection shall be supported
+within the published SQL subset. Unsupported procedural extensions shall receive explicit errors; application
+transactions shall not depend on an AI-generated interpretation of SQL.
+
+CG-GEN-007. JSON documents shall support nested objects and arrays, path access, predicates, partial updates and
+declared indexes. Document identity, revision checks and optional schema validation shall work without embedding
+generation or entity extraction.
+
+CG-GEN-008. Key-value operations shall provide atomic compare-and-set, increment within numeric bounds, delete
+and bounded batch access. Multi-key atomic operations shall use the same supported transaction scope as tables
+and documents.
+
+CG-GEN-009. Optional record expiry shall have documented scheduling, visibility and history semantics. If expiry is
+implemented as a scheduled deletion transaction, the product shall disclose expiry lag and shall not present it as an
+instantaneous credential-revocation mechanism.
+
+CG-GEN-010. Cross-model representations shall identify the canonical authority. An update through a relational,
+document or key-value view shall not create an independently authoritative duplicate that can drift from the same
+logical object.
+
+CG-GEN-011. R1 shall provide schema inspection and migration history, with a unique migration ID, checksum,
+transaction behavior and restart-safe progress. An interrupted migration shall not leave an unreported partially
+applied schema.
+
+CG-GEN-012. Bulk import and export shall cover at least delimited table data, JSON documents and a complete
+native backup format. Imports shall validate types, report row-level errors and support a declared all-or-nothing or
+explicit partial-import mode.
+
+CG-GEN-013. PostgreSQL client compatibility shall be tested with the Rust SDK or driver, one JavaScript client and
+one Python client. At least one ordinary ORM and migration tool workflow shall pass its declared supported
+operations before general-purpose release qualification.
+
+CG-GEN-014. Applications shall connect through a standard connection string or the versioned data API. Connection
+pooling, transaction reuse and per-session state shall follow a published contract; pooled sessions shall not retain
+another caller's tenant or role.
+
+CG-GEN-015. Application examples shall include inventory and orders, customer records, a document catalog,
+settings and atomic counters, and timestamped telemetry. Each example shall work with AI1 disabled and
+demonstrate persistence after restart.
+
+ChronosGraph SRS 4.0 | 6
+
+CG-GEN-016. Online operational reads and bounded reporting shall coexist under resource scheduling. The product
+shall document the envelope for large scans, joins and exports rather than claiming unrestricted warehouse-scale
+analytics on every starter installation.
+
+CG-GEN-017. R1 shall support logical database export and restore, whole-instance recovery and migration between
+supported hosts. Export documentation shall preserve schema, constraints, roles as permitted, data types and
+retained-history scope.
+
+CG-GEN-018. Search, graph indexing, embeddings and background AI workers shall be individually configurable.
+With AI1 disabled, ordinary database startup and operation shall not initialize embedding models, reserve
+vector-index memory or call any model provider.
+
+CG-GEN-019. An application workload shall define row counts, transaction mix, working set, joins, write contention
+and retention. General-purpose qualification shall include ordinary table and document workloads, independently
+of the optional vector and RAG benchmarks.
+
+CG-GEN-020. Compatibility statements shall distinguish using ChronosGraph for a workload from being a drop-in
+replacement for another database product. Import tooling and tested drivers shall make ordinary adoption simple
+without promising unimplemented dialects, extensions or consistency semantics.
+
+5 Ten minute setup and first application connection
+
+The primary onboarding promise is a usable database in ten minutes. The measured outcome is an authenticated,
+persistent database that an ordinary application can connect to, create a table or collection in, write to, query and
+reopen after a service restart. The default path shall be short enough to complete without reading this SRS or
+choosing storage-engine internals.
+
+Setup stage Design time budget User-visible outcome
+
+Obtain or launch the supported
+
+distribution
+2 minutes Verified local starter or hosted deployment starts
+
+Initialize instance and
+
+credentials
+2 minutes
+Persistent storage and a protected initial
+
+administrator are ready
+
+Create database and
+
+application identity
+2 minutes
+Database, least-privilege application role and
+
+connection details exist
+
+Run an example or connect an
+
+application
+2 minutes
+A schema or collection is created and a
+
+transaction succeeds
+
+Verify persistence and service
+
+health
+2 minutes
+Restarted service returns the committed data
+
+and shows readiness
+
+Total 10 minutes
+Working authenticated database with a
+
+successful application connection
+
+The budgets guide product design. The acceptance measure is total elapsed time, including ordinary download or
+image-pull time on the published qualification network. The supported starting environment shall state OS or
+container runtime, minimum resources, network and required hosting account access. Pre-pulling the image or
+pre-creating the database shall not be hidden prerequisites in the reported timed trial.
+
+CG-SET-001. R1 shall provide a guided CLI or setup utility and a short graphical onboarding path where a
+management UI is supplied. Each path shall offer a documented default configuration for an ordinary application
+database.
+
+CG-SET-002. The supported local path shall start from a clean data directory on a published supported environment.
+The proposed starter qualification environment is 2 vCPU, 4 GiB RAM, 20 GiB available persistent storage and a 100
+Mbps network, with a supported OS and required container runtime already available. The hosted path shall start
+from a new authorized project using the supported deployment mechanism. A release shall identify which paths
+meet the ten-minute target and publish measured download size and environment conditions.
+
+ChronosGraph SRS 4.0 | 7
+
+CG-SET-003. Successful setup shall create an authenticated instance, persistent data location, database, application
+role, connection string, health endpoints and verified sample transaction. All ten-minute qualification trials shall
+exercise these outcomes.
+
+CG-SET-004. Setup shall enforce secure defaults: authenticated listeners, unique credentials, separate administrator
+and application identities, safe network binding, approved cryptography and encrypted public connections. It shall
+enroll administrator multifactor authentication for remote management and verify artifact signatures. Secrets shall
+not enter persistent diagnostics or example repositories.
+
+CG-SET-005. The default wizard shall ask only for information needed to establish ownership, deployment location
+and the first database. It shall not require choosing page size, WAL segment size, allocator, vector index parameters,
+graph topology or an LLM provider.
+
+CG-SET-006. Sensible initial limits shall be derived from measured available memory, CPU and storage. The wizard
+shall show the selected resource envelope and allow later tuning without requiring a reinstall.
+
+CG-SET-007. First application connection shall offer copyable redacted examples and a separately protected full
+connection string. Documentation shall include SQL, Rust and the tested JavaScript and Python client paths.
+
+CG-SET-008. Setup shall detect occupied ports, insufficient disk, unwritable directories, unsupported CPU features,
+missing prerequisites and failed network access before reporting success. Errors shall name an actionable fix in plain
+language.
+
+CG-SET-009. Initialization and retries shall be idempotent. Re-running setup shall detect existing data, preserve it
+and avoid creating a second unintended administrator or overwriting credentials without an explicit authorized
+action.
+
+CG-SET-010. The setup flow shall run a create-write-read-restart-read verification against persistent storage. It shall
+display a usable state only after this verification passes or clearly identify an unverified external dependency.
+
+CG-SET-011. The initial management view or CLI status shall expose connection status, storage location, database
+version, current limits, backup state and a clear next action. A user shall be able to inspect tables and records
+without understanding graph or vector terminology.
+
+CG-SET-012. A local development distribution shall be usable without an external model account or cloud account.
+Where the selected hosted path requires platform credentials or billing, the prerequisite shall be explicit before
+timing begins.
+
+CG-SET-013. Setup shall configure or offer an initial backup destination and visibly state its protection scope. A local
+backup on the same disk shall not be described as protection against disk or regional loss. A failed optional remote
+backup configuration shall remain visible after the database becomes usable.
+
+CG-SET-014. Setup qualification shall use at least 20 participants familiar with application development but new to
+ChronosGraph, on each advertised setup path. At least 90 percent shall achieve all required outcomes within ten
+minutes without staff intervention. Report failures, abandoned attempts, median, p90 and environment conditions.
+
+CG-SET-015. A scripted clean-environment smoke test shall repeat the same functional setup on every release
+candidate. Timed human trials shall be repeated after material onboarding changes and before a new setup path
+receives the ten-minute claim.
+
+CG-SET-016. Enabling optional graph, search, vector or RAG features shall be a guided later operation that preserves
+existing tables, transactions, roles and backups. An application shall not need to rebuild its database to add a
+supported access model.
+
+CG-SET-017. Setup shall offer development and production HA topologies using the same assured engine.
+Mandatory authentication, cryptography, isolation and release verification shall remain enabled in both. The
+production path shall provision or connect the qualified redundant storage topology and verify readiness. Actual
+system authorization and airborne installation approval shall remain separately recorded activities.
+
+ChronosGraph SRS 4.0 | 8
+
+CG-SET-018. The wizard shall offer a platform selector and provision the required compute, durable storage
+connection, secrets and endpoints for each advertised path. Existing-store and fresh-full-stack setup shall be timed
+separately; a fresh-full-stack claim shall include provisioning every required storage service and network
+dependency.
+
+6 Mandatory security safety and assurance baseline
+
+ChronosGraph shall be engineered as a high-assurance general-purpose database from R1. The trusted core
+includes authorization decisions, transaction validation and publication, canonical encoding, resource accounting,
+key and nonce handling interfaces, WAL commitment and recovery invariants. Query planners, protocol adapters,
+drivers, optional search models and operational services shall have explicit interfaces and failure containment
+around that core. Component allocation shall demonstrate that an unqualified caller cannot bypass a trusted
+invariant.
+
+Three distinct outcomes are required: a strong product security implementation, evidence supporting aerospace
+software assurance objectives, and dependable operation in a qualified deployment. A certificate name,
+programming language or cloud platform alone establishes none of these outcomes. NIST control selection and
+assessment guidance and the applicable DISA material provide inputs to the security evidence program. The FAA's
+recognized airborne assurance framework provides the basis for the Level A objective mapping for the identified
+critical core. [S01, S30, S31, S32, S33]
+
+6 1 Nondeferrable release requirements
+
+CG-ASS-001. R1 shall include the mandatory security, safety engineering, formal analysis, independent verification
+and supply-chain evidence defined here. These activities shall start with requirements and architecture, rather than
+being added after implementation or deferred to an optional product tier.
+
+CG-ASS-002. The assurance plan shall identify trusted components, safety and security properties, fault and attacker
+models, assumed environmental guarantees, excluded claims, responsible assessors and evidence required for
+release. Assumptions shall be executable checks where feasible and otherwise explicit operational conditions.
+
+CG-ASS-003. Every safety- or security-relevant requirement shall trace through architecture, detailed design, source,
+tests, analysis and applicable build artifacts. Reverse traceability shall detect undocumented behavior and
+unverified changes. R1 qualification shall have no orphaned critical requirement or unexplained critical code path.
+
+CG-ASS-004. The identified critical core shall use DO-178C Level A objectives as its development-assurance target.
+The team shall obtain the applicable standard and record every relevant objective, independence requirement,
+planned evidence and disposition. This mapping is mandatory product work; actual airborne approval remains
+installation-specific.
+
+CG-ASS-005. Verification of critical properties shall be independent of their implementation to the degree required
+by the assurance plan. Critical test results, proof assumptions, security exceptions and release acceptance shall not
+be approved solely by the author of the affected implementation.
+
+CG-ASS-006. The critical-core coverage target shall be 100 percent requirements-based test coverage, statement
+coverage, decision coverage and modified condition/decision coverage where applicable, with analysis of
+unreachable or deactivated code. Uncovered critical behavior shall block qualification until verified or removed;
+structural coverage shall not replace functional correctness evidence.
+
+CG-ASS-007. Tool assessment shall identify whether compiler, linker, coverage, proof, test-generation and build tools
+require qualification, output verification or other assurance measures under the intended use. The team shall not
+assume a tool is qualified merely because it produces a successful report.
+
+CG-ASS-008. Formal analysis shall establish an explicit property set for authorization propagation, tenant
+separation, key encoding, overflow bounds, transaction visibility, writer fencing, WAL replay and nonce-lifecycle
+state. Every proof claim shall bind code revision, assumptions, bounds, tool settings and reproducible output.
+
+ChronosGraph SRS 4.0 | 9
+
+CG-ASS-009. Proof harnesses shall include nonvacuity or reachability checks and boundary cases. Model
+abstractions, stubbed functions and environmental assumptions shall receive independent review. Unproved
+concurrency, liveness, hardware and foreign-function obligations shall remain explicit and require complementary
+evidence.
+
+CG-ASS-010. The project shall perform hazard analysis and failure-mode analysis covering incorrect data, stale
+authorization, wrong historical state, lost acknowledgements, partial commits, resource exhaustion, corruption,
+split brain, unsafe repair and availability loss. Mitigations shall trace to requirements and verification cases.
+
+CG-ASS-011. Fuzzing, property-based tests, memory and undefined-behavior analysis where applicable,
+concurrency exploration, crash testing and hostile-client tests shall be mandatory. The release package shall retain
+failing seeds and regression cases, including faults discovered in dependencies and adapters.
+
+CG-ASS-012. A release shall include an assurance argument explaining how evidence supports the claimed
+properties, with limitations and residual risks. The argument shall distinguish software evidence, provider-inherited
+controls and operator actions instead of treating an infrastructure certificate as proof of application correctness.
+
+CG-ASS-013. R1 production readiness shall require the complete evidence package for the selected feature set.
+Missing critical evidence, a known data-loss defect, unauthorized disclosure, exploitable critical vulnerability or an
+unmitigated critical hazard shall prevent readiness and release qualification.
+
+CG-ASS-014. The same mandatory assurance process shall apply to optional AI modules, storage adapters, protocol
+extensions, migrations and generated code before activation. Changes to an embedding model or retrieval policy
+shall trigger the affected quality and security regression suite.
+
+CG-ASS-015. An evidence manifest shall bind source revision, compiler, feature graph, dependencies, platform
+adapter, cryptographic configuration, proofs, test results, artifact digest and deployment configuration. Any material
+difference shall invalidate the corresponding earlier qualification claim until change-impact analysis and affected
+checks complete.
+
+CG-ASS-016. Operational acceptance shall include independent recovery and incident exercises. A long-running
+service or an absence of observed faults shall not substitute for targeted evidence addressing identified hazards.
+
+6 2 DoD aligned control implementation and assessment
+
+The product shall maintain a complete applicable control register for the selected system boundary. DISA's current
+release notices identify Database SRG, Application Security and Development STIG and Container Platform SRG
+material; the exact applicable versions and individual rules shall be captured from authoritative releases before
+assessment. A product-specific STIG shall not be described as DISA approved until that approval exists. [S30]
+
+CG-DOD-001. The baseline shall select and assess applicable controls from the Database SRG, Application Security
+and Development STIG, Container Platform SRG and relevant OS and network guidance, with NIST SP 800-53 control
+mapping. Selection shall consider the NIST High baseline as the conservative starting point, with justified tailoring
+and allocation to product, operator or provider. [S31, S32, S33]
+
+CG-DOD-002. Each selected rule shall record authoritative source and version, rule identifier, severity, applicability
+rationale, implementing requirement, configuration, test, assessor, evidence and status. Unsupported controls shall
+be visible gaps, not silently marked compliant.
+
+CG-DOD-003. Every exclusion or inherited control shall identify the environmental condition and evidence
+supporting it. A feature unavailable on a provider shall require an assessed equivalent control or an
+incompatible-profile result; a missing control shall not become a successful default configuration.
+
+CG-DOD-004. Access enforcement shall include least privilege, separation of administration and application duties,
+authenticated service identities and recorded privileged access. Remote human administration shall require
+multifactor authentication. Break-glass access shall be time-bound, attributable, monitored and tested.
+
+CG-DOD-005. Authorization tests shall cover classification and compartments, graph paths, vector candidates,
+metadata, history, caches, backups and exports. No debug, maintenance or recovery interface shall bypass
+mandatory tenant and information-flow decisions.
+
+ChronosGraph SRS 4.0 | 10
+
+CG-DOD-006. Audit records shall have integrity protection, ordered sequence information and an independently
+protected export or sink. Privileged actors shall not be able to alter or erase their own evidence through ordinary
+database permissions. Key audit events shall use a durable audit path with a specified failure response.
+
+CG-DOD-007. Production cryptographic services shall use the selected FIPS 140-3 validated module within its
+certificate and approved operating scope. Startup shall verify required mode and self-tests. Unverified
+environments shall not silently downgrade to nonvalidated cryptography or report production readiness. [S36]
+
+CG-DOD-008. Host, container and network hardening shall include minimum privileges, restricted management
+access, secret protection, defined egress, safe dump handling and verified writable paths. Provider-managed
+boundaries shall have documented assurance and compensating controls for unavailable host settings.
+
+CG-DOD-009. The security assessment shall include independent penetration testing of all enabled interfaces,
+adversarial tenant testing and review of authentication, cryptography, importers and optional AI tool boundaries.
+Critical findings shall block release; higher-severity findings require verified remediation or an explicitly assessed
+mitigation before production acceptance.
+
+CG-DOD-010. Continuous monitoring shall detect configuration drift, unexpected privileged access, failed integrity
+checks, suspicious egress and changes to the approved cryptographic environment. Drift that invalidates an
+essential control shall change readiness or stop the affected operation according to a predefined response.
+
+CG-DOD-011. Customer-specific defense deployment packages shall identify the system boundary, selected
+controls, security assessment results, operational procedures and residual findings needed by the relevant
+authorizing authority. Product qualification shall not be represented as an automatic authorization to process every
+class of defense data.
+
+CG-DOD-012. The control register shall be re-evaluated on applicable guidance updates and material platform
+changes. The project shall retain the assessed version and avoid substituting a newer rule set without impact
+analysis.
+
+The following table is a starting implementation crosswalk. The complete authoritative rule register is a separate
+required implementation artifact; this table is not a completed STIG assessment.
+
+Control area Initial NIST control references Required product evidence
+
+Access and information flow AC-3, AC-4, AC-6, AC-16
+Policy enforcement and cross-model negative
+
+tests
+
+Identity and authenticators IA-2, IA-5
+Administrator MFA, service identity and rotation
+
+tests
+
+Audit protection AU-2, AU-3, AU-9, AU-12
+Durable event coverage, integrity checks and
+
+restricted alteration
+
+Cryptography and stored data SC-12, SC-13, SC-28
+Module scope, key lifecycle and encryption-path
+
+evidence
+
+Baseline and configuration CM-2, CM-6, CM-8 Inventory, signed configuration and drift results
+
+Flaw and integrity handling SI-2, SI-7
+Patch response, artifact verification and
+
+corruption handling
+
+Recovery and assessment CP-9, CP-10, CA-2, CA-7
+Verified backups, recovery exercises and
+
+independent assessment
+
+Development and supply chain SA-11, SA-15, SR-3
+Independent tests, controlled tools and
+
+dependency provenance
+
+6 3 Bounded trusted core and fault containment
+
+CG-SAF-001. The shared trusted core shall have a no_std-compatible build and shall not depend on a
+general-purpose allocator in its qualified runtime path. Core buffers, transaction slots, authorization workspaces,
+WAL descriptors and critical result arenas shall be reserved before that path becomes active.
+
+ChronosGraph SRS 4.0 | 11
+
+CG-SAF-002. Post-initialization heap allocation in the qualified core path shall be prohibited and verified by link and
+dependency analysis, allocator instrumentation and maximum-load tests. Networking and model libraries outside
+that boundary may use bounded allocation only under the declared process budget. Product claims shall identify
+this exact boundary.
+
+CG-SAF-003. Every admitted core operation shall have explicit bounds for steps, records, bytes, edges, vector
+comparisons, output and resource holds. Resource reservation shall precede execution. Exhaustion shall return the
+specified bounded response and preserve committed state.
+
+CG-SAF-004. Critical-core modules shall prohibit unsafe code where feasible. Necessary platform and
+foreign-function operations shall be isolated behind reviewed safe interfaces with explicit invariants, fault behavior
+and complementary proof and test evidence.
+
+CG-SAF-005. Core arithmetic shall use checked operations and declared overflow behavior. Parsing and encoding
+shall reject invalid lengths, counters, offsets and state transitions without panic, unchecked indexing or unbounded
+recursive execution.
+
+CG-SAF-006. Fault containment shall prevent a failed query, model worker or connector from invalidating the
+committed state or another tenant's authority. A failure that may invalidate shared state shall quarantine that scope
+and invoke validated recovery rather than resume it blindly.
+
+CG-SAF-007. Target-specific deadlines and worst-case execution arguments shall include scheduling, interrupts,
+cache behavior, storage and other interference assumptions. Cloud latency qualification shall report measured
+service percentiles and shall not substitute them for an airborne hard-deadline argument.
+
+CG-SAF-008. The overrun response shall be defined for each operation and profile. It shall preserve data and
+authorization invariants, bound cancellation and release resources. An arbitrary infinite abort loop shall not be a
+default fault response.
+
+CG-SAF-009. Watchdogs and supervisors shall use progress measures and bounded recovery budgets. They shall
+distinguish slow external dependencies from internal deadlock and prevent restart storms, repeated corruption
+replay and unsafe duplicate leadership.
+
+CG-SAF-010. Changing memory capacities or critical-core limits shall require a validated configuration and affected
+timing and resource checks. Reconfiguration shall not introduce hidden unbounded allocation into the qualified
+core path.
+
+6 4 Reproducible supply chain and sustained assurance
+
+NIST SSDF and cyber-resiliency guidance inform the development and operational evidence program. The concrete
+release obligations below are ChronosGraph requirements. [S34, S35]
+
+CG-SUP-001. Builds shall use pinned and integrity-verified source, compiler, linker, dependencies, generated code
+and model artifacts. The release shall include an SBOM, dependency licenses, provenance and an inventory of
+unsafe and native-code boundaries.
+
+CG-SUP-002. The project shall demonstrate reproducible build results in an independent clean environment or
+explain and verify any unavoidable nondeterministic output. Executable payload digests and signature verification
+shall be mandatory before deployment activation.
+
+CG-SUP-003. Release signing authority shall be separated from ordinary code contribution. Signing keys shall have
+protected custody, audited use, rotation and revocation procedures. A rollback shall also verify the chosen artifact
+and its schema and key compatibility.
+
+CG-SUP-004. Dependency, model-weight and compiler changes shall undergo impact analysis, advisory review,
+license checks and affected security, proof, recovery and quality tests. Automatic updates shall not bypass
+qualification.
+
+ChronosGraph SRS 4.0 | 12
+
+CG-SUP-005. The project shall define vulnerability intake, triage, patch and disclosure procedures. Proposed
+response objectives are immediate containment or disablement for an actively exploited critical path, a reviewed
+mitigation within 24 hours and a qualified fix within seven calendar days where practicable; missed objectives
+require documented escalation and production risk disposition.
+
+CG-SUP-006. A rollback shall not restore revoked credentials, deleted access, vulnerable policy or reused
+cryptographic nonces. The rollback plan shall account for persisted state and current security decisions
+independently of executable version.
+
+CG-SUP-007. The supported-release policy shall identify security maintenance duration, patch channels,
+incompatible changes and end-of-support handling. Operators shall receive actionable status without needing
+access to internal build systems.
+
+CG-SUP-008. A release shall include an independently reviewed assurance summary identifying passing evidence,
+unresolved noncritical findings, approved operating assumptions and the exact claims permitted for that version.
+Marketing and deployment screens shall use that scope.
+
+6 5 Mandatory acceptance boundary
+
+The first production release shall include a control assessment register, critical-core assurance plan and evidence,
+independent verification, cryptographic environment matrix, reproducible signed artifacts, fault and recovery
+histories, the HA qualification report and the applicable AI1 evaluation report. The implementation may proceed in
+stages, but a stage number shall not authorize omitting these obligations from a claimed production release.
+
+The ten-minute goal concerns installing and connecting a prequalified distribution. A fresh provider installation
+must still provision the selected durable topology, verify identity and cryptography, validate readiness and expose its
+remaining customer-specific authorization status. An environment that cannot satisfy the selected production
+contract shall report the unmet condition rather than silently use a weaker profile.
+
+7 Questions that determine the design
+
+Engineering question Answer and resulting decision
+
+Is ChronosGraph one physical data
+
+structure?
+
+It is one transactional engine with several access paths. Graph adjacency, vector search
+
+and time-range scans need different indexes.
+
+Must every application use RAG or an LLM?
+No. Tables, documents, key-value operations, graph and time-series access work
+
+independently. AI1 is optional.
+
+What does ten-minute setup mean?
+An authenticated persistent database, application identity, successful transaction and
+
+persistence verification on an advertised supported path.
+
+Does general purpose mean drop-in
+
+support for every database API?
+
+No. It means broad application use through a useful documented interface, plus tested
+
+compatibility and migration paths.
+
+Does every operation need to be lock-free?
+No. Start with a reviewable serializable implementation. Optimize measured
+
+contention while preserving tested invariants.
+
+Can a cloud query have a universal
+
+microsecond deadline?
+
+No. Cloud scheduling, network delay, storage and query shape vary. Publish percentiles
+
+for a workload envelope.
+
+Can a bounded edge query have a
+
+defensible deadline?
+
+Yes, if memory residency, work bounds, scheduling and hardware are fixed and
+
+analyzed. The deadline belongs to that qualified configuration.
+
+Can all query types be complete at a fixed
+
+graph expansion limit?
+
+No. Exact queries must finish within their admitted envelope or return an error. Partial
+
+analytics require explicit opt-in and a completeness marker.
+
+Can embeddings be atomic with a source
+
+update if an external model produces
+
+them?
+
+Publication can be atomic after derivation. External computation itself occurs outside
+
+the database transaction and has nonzero latency.
+
+How does a just-written vector become
+
+searchable before ANN maintenance
+
+finishes?
+
+Strict retrieval merges a snapshot-valid index with a bounded exact delta, waits for
+
+coverage, or returns INDEX_NOT_READY.
+
+ChronosGraph SRS 4.0 | 13
+
+Engineering question Answer and resulting decision
+
+Does filtering ANN results after search
+
+preserve recall?
+
+Not necessarily. Search must account for authorized candidates and report any budget
+
+or coverage limitation.
+
+Which matters for historical access, old
+
+permissions or current permissions?
+
+Current authorization is the default. Historical ACL reconstruction requires a separate
+
+audit capability and authorization.
+
+Is a wall-clock timestamp a globally ordered
+
+transaction identifier?
+
+No. Commit sequence establishes database order; timestamps provide a qualified
+
+mapping with clock metadata.
+
+Can an isolated edge device know that a
+
+cloud credential was revoked?
+
+Only after communication or grant expiry. Offline authorization needs a defined lease
+
+and explicit residual exposure.
+
+Can all readers continue during every
+
+storage failure?
+
+No. Quarantine untrusted data, serve only validated scopes, and expose loss of
+
+availability.
+
+Is replication a backup?
+No. Replication can reproduce deletion or corruption. Restore requires independent,
+
+retained recovery material.
+
+Can a retry be described as exactly-once
+
+execution?
+
+Only within a defined idempotency scope and retention contract. External payment or
+
+connector effects require their own reconciliation.
+
+Can all ordinary SQL clients and ORMs work
+
+over a PostgreSQL-shaped socket?
+
+No. Protocol framing, type behavior, catalogs, transactions and SQL semantics must be
+
+tested separately.
+
+Is cryptographic deletion enough for every
+
+retention situation?
+
+No. Legal holds, backup keys, exports and shared encryption keys must be addressed
+
+before deletion is complete.
+
+Is the engine automatically appropriate as a
+
+bank ledger?
+
+No. A qualified ledger requires exact arithmetic, balanced postings, business rules and
+
+recovery evidence in addition to storage correctness.
+
+Can a database eliminate hallucinations?
+No. It can supply authorized, versioned evidence and completeness signals; the answer
+
+generator still needs verification and abstention.
+
+Should a new storage engine replace an
+
+established production database
+
+immediately?
+
+No. Qualification should progress through controlled workloads, shadow operation,
+
+reconciliation and a rehearsed rollback.
+
+Is the existing Adventa framework assumed
+
+to implement these capabilities?
+
+No. An integration inventory and executable conformance tests determine what can be
+
+reused.
+
+Are DoD and aerospace engineering
+
+requirements optional upgrades?
+
+No. Core assurance, security mapping, independent verification and supply-chain
+
+controls are mandatory from R1.
+
+Does the product require the same
+
+hardware for every deployment?
+
+No. The core contract is shared; cloud, embedded and airborne timing and
+
+environmental evidence are qualified separately.
+
+Does the ten-minute promise waive any
+
+security control?
+
+No. Setup uses secure prequalified artifacts and templates and checks the selected
+
+deployment.
+
+Does 99.999 percent availability describe a
+
+single container?
+
+No. It is the mandatory production HA target, with dependencies, fault assumptions
+
+and observed evidence stated.
+
+Does enabling every RAG technique
+
+improve accuracy?
+
+No. Each additional stage must show a useful quality, latency or cost benefit on the
+
+task's evaluation set.
+
+Does running on Cloud Run mean writing
+
+database files to its local filesystem?
+
+No. Disposable compute must use a qualified durable storage service; local files are
+
+only bounded cache or temporary data.
+
+Does setting the maximum instance count
+
+to one prevent split brain?
+
+No. Revision overlap, restart and stale processes require storage-enforced fencing
+
+independently of scaling settings.
+
+Does every platform expose the PostgreSQL
+
+port in the same way?
+
+No. HTTP service endpoints and raw TCP endpoints have different contracts. Setup
+
+must provide the endpoint actually supported by the selected topology.
+
+ChronosGraph SRS 4.0 | 14
+
+8 Architecture and trust boundaries
+
+Figure 1 General purpose database architecture
+
+The data plane shall contain protocol adapters, authentication and tenant resolution, the authorization service,
+query planning and admission, the transaction manager, the canonical record store, index services and retrieval
+assembly. The control plane shall manage configuration, policies, keys, schemas, migrations, backup schedules and
+operational state.
+
+Graph, vector, lexical and temporal indexes are access paths over versioned canonical records. Their entries refer to
+source record versions and their coverage is explicit. Query operators share a snapshot token; independently
+selecting the latest version in each index is prohibited.
+
+Adventa's AI Agent Framework may perform query assistance, embedding generation, reranking and answer
+verification through restricted adapters. It shall not participate in WAL acknowledgement, transaction validation,
+authorization decisions or corruption repair. AI failure must not change database correctness.
+
+CG-ARC-001. Protocol adapters shall invoke a shared authorization and execution API. No adapter, including an MCP
+adapter, shall have a private route that bypasses tenant, snapshot or resource checks.
+
+CG-ARC-002. Core interfaces shall separate record encoding, transactions, storage, clocks, cryptography,
+authorization and scheduling. Conformance tests shall exercise the same logical behavior across applicable profiles.
+
+CG-ARC-003. Every request shall carry a server-established context containing tenant, principal, capabilities, policy
+epoch, deadline, limits, trace ID and requested consistency. A caller-supplied tenant field shall not override the
+authenticated context.
+
+CG-ARC-004. Supervisors shall manage worker lifecycles and bounded restart budgets. Transaction recovery shall
+determine data correctness before an affected worker or engine resumes service.
+
+CG-ARC-005. Internal messages, task queues and cancellation paths shall have configured capacities. A timeout or
+dropped caller shall not leave an unbounded task, pinned snapshot or unfinished background operation.
+
+9 Adventa integration and Rust engineering requirements
+
+CG-ENG-001. Before implementation, the team shall inventory the Adventa Rust Foundation and AI Agent
+Framework by repository revision, API, license, dependency, security boundary and test evidence. Each required
+capability shall be marked reuse, adapt or implement.
+
+ChronosGraph SRS 4.0 | 15
+
+CG-ENG-002. First-party production engine code, services and supported SDK logic shall be authored in Rust. Build
+tools, platform configuration, models and approved native libraries shall be listed separately. A platform DSL shall
+not be misrepresented as Rust runtime code.
+
+CG-ENG-003. The shared domain and encoding crates shall avoid OS dependencies. E1 shall have a build
+configuration that excludes networking runtimes, allocators and other facilities absent from its approved execution
+profile.
+
+CG-ENG-004. The team shall document all unsafe blocks and foreign-function boundaries with safety invariants,
+ownership, alignment, lifetime and concurrency assumptions. Safe wrappers, targeted tests and review evidence
+shall cover each boundary. [S04]
+
+CG-ENG-005. Dependency policy shall pin versions and features, generate a software bill of materials, record
+licenses, monitor advisories and define patch response. Cryptography shall use approved reviewed implementations
+rather than new custom algorithms.
+
+CG-ENG-006. The release shall pin compiler, target, linker, allocator choice and build flags. Supported feature
+combinations shall compile and pass conformance tests independently; desktop success shall not substitute for an
+embedded target build.
+
+CG-ENG-007. Error handling shall distinguish invalid input, resource exhaustion, authorization denial, transient I/O
+failure, corruption and internal invariant failure. Request validation shall not deliberately invoke an abort or panic.
+
+CG-ENG-008. The design shall document panic behavior per profile. catch_unwind shall not be treated as recovery
+from abort, undefined behavior, process termination or arbitrary memory corruption. A potentially invalid shared
+state shall not be reused after a panic without validation.
+
+CG-ENG-009. A std-only or external-crate-free subcomponent may be used where justified. Such a restriction shall
+not require reimplementing cryptography, TLS, consensus or platform drivers without a separately reviewed
+assurance case.
+
+10 Canonical data model and binary encoding
+
+Each canonical record shall identify its tenant, entity, component, record kind, committed version and provenance.
+Record headers shall also carry schema version, security domain and policy reference, payload length, integrity
+metadata and applicable temporal intervals. Security labels may change without changing the stable identity of a
+business entity.
+
+The following proposed 64-byte key encoding is a concrete baseline for an architecture decision and round-trip
+tests. It is not a claim about a mathematical requirement, CPU cache fit or universal optimality.
+
+Field Bytes Meaning
+
+Format version 1 Key encoding version
+
+Record kind 1 Entity, edge, chunk, vector, sample or other registered kind
+
+Tenant ID 16 Stable tenant identifier
+
+Entity ID 16 Stable identifier within the tenant
+
+Component type ID 8 Registered component type
+
+Commit sequence 8 Database-local committed version order
+
+Transaction ordinal 4 Distinguishes records created in one transaction
+
+Valid time start 8 Encoded valid-time start, where applicable
+
+Reserved 2 Zero in format version 1
+
+Total 64 Explicit byte encoding independent of Rust struct layout
+
+An entity-first key cannot simultaneously optimize every vector, adjacency and time-series query. Secondary indexes
+shall use their own documented keys. Changing this proposed encoding before the first persisted release requires
+an updated decision and test vectors; later changes require an explicit migration.
+
+ChronosGraph SRS 4.0 | 16
+
+CG-DAT-001. Encoding shall specify byte order, signed timestamp transformation, sorting direction, supported
+ranges, null representation and reserved-field behavior. Golden byte vectors shall pass on every supported
+architecture.
+
+CG-DAT-002. Persistent encoding shall not depend on Rust memory layout, padding, usize width or direct
+reinterpretation of an unaligned packed struct. Decoders shall bounds-check lengths and reject unknown
+incompatible versions.
+
+CG-DAT-003. Identifier generation and imports shall detect duplicates and collisions within their declared scope. No
+write shall silently replace another entity because an identifier was reused.
+
+CG-DAT-004. Types shall define exact signed and unsigned integers, fixed-scale decimal, boolean, UTF-8 text, bytes,
+timestamps, durations and schema-defined structures. Null and missing shall have distinct documented semantics
+where both exist.
+
+CG-DAT-005. Records shall support tombstones, revision supersession and schema evolution. The engine shall
+preserve the information needed for retained snapshots, replay and authorized audit.
+
+CG-DAT-006. An edge shall identify source, target, relation type, direction, version and provenance. Edge creation
+and deletion shall enforce the configured endpoint existence and referential-integrity policy atomically.
+
+CG-DAT-007. Documents and chunks shall retain source identity, source revision, original content hash, extraction
+revision and lineage. An extracted relationship shall be distinguishable from a source assertion and from a
+human-validated fact.
+
+CG-DAT-008. Payload limits, vector dimensions, maximum field count, graph degree and record fragmentation limits
+shall be configurable within tested bounds. Oversized input shall fail before disproportionate allocation or
+decompression.
+
+11 Transactions and snapshot semantics
+
+R1 shall prioritize a conservative serializable transaction implementation. A permitted initial design serializes
+read-write transactions using a database write gate acquired before their first database read, while read-only
+transactions use immutable committed snapshots. A gate acquired only at commit does not by itself provide
+serializability. Client-held transactions require timeouts to prevent one client from indefinitely blocking writers.
+
+Parallel transaction execution may replace this baseline only when its conflict detection, predicate handling and
+recovery behavior pass the same serializability tests. Performance goals must be reconsidered if the conservative
+implementation cannot meet them.
+
+CG-TXN-001. A successful atomic transaction shall make all included canonical changes visible together, or none
+visible. This includes configured uniqueness constraints, graph adjacency changes, tombstones, security metadata,
+idempotency records and index-maintenance intents.
+
+CG-TXN-002. Every read operation shall use a snapshot identified by database incarnation and commit sequence.
+Within a transaction, graph, vector, structured and temporal operators shall not independently advance the
+snapshot.
+
+CG-TXN-003. R1 shall provide serializable read-write transactions within one database. Tests shall detect dirty reads,
+lost updates, write skew, phantom-dependent anomalies and inconsistent cross-model reads. Any weaker mode
+shall be separately named and explicitly selected.
+
+CG-TXN-004. Autocommit reads shall use a committed snapshot established after request admission. A transaction
+beginning after a successful committed write response shall observe that write, subject to its authorization and
+declared historical query semantics.
+
+CG-TXN-005. The commit response shall include transaction ID, commit sequence, database incarnation and
+durability mode. Success shall be sent only after the required persistence boundary and atomic visibility publication
+complete.
+
+ChronosGraph SRS 4.0 | 17
+
+CG-TXN-006. A timeout after a possible commit shall return an outcome-unknown error with a transaction or
+idempotency reference. Client retries shall be able to resolve the original result without duplicating the mutation.
+
+CG-TXN-007. Idempotency shall be scoped by tenant, principal or integration, operation and caller key. The key shall
+bind a canonical request hash; reuse with different content shall fail. Result retention shall be published, and
+business-critical uniqueness shall survive cache expiry.
+
+CG-TXN-008. Constraints shall validate against the transaction's read and write set and the defined serialization
+order. Uniqueness, endpoint existence and counter limits shall not rely solely on stale secondary indexes.
+
+CG-TXN-009. Transactions shall enforce deadlines and limits for rows, bytes, statements and snapshot age. On
+timeout or cancellation, an uncommitted transaction shall release gates and reservations; an already committed
+transaction shall remain committed.
+
+CG-TXN-010. R1 shall reject atomic transactions spanning independent databases or shards. R2 shall not advertise
+distributed serializability until the chosen cross-shard protocol, recovery and failure semantics have separate
+evidence.
+
+CG-TXN-011. Schema and authorization metadata changes shall have versioned ordering relative to data commits.
+Incompatible schema changes shall not partially affect an executing transaction.
+
+CG-TXN-012. Reclaiming old versions shall respect active snapshots, backup references, replica needs, retention and
+legal holds. A query outside the retained history shall return HISTORY_UNAVAILABLE rather than fabricate a past
+state.
+
+12 Write ahead logging and storage recovery
+
+The authoritative write path shall validate and authorize a transaction, reserve resources, stage its mutations,
+append framed WAL records and a commit decision, satisfy the selected persistence rule, publish one committed
+snapshot and acknowledge the caller. WAL submission alone is not commitment. The recovery algorithm shall
+reconstruct the same committed state after failure at every boundary.
+
+Buffered I/O is an acceptable correctness baseline. Optional direct I/O and io_uring paths shall preserve identical
+durability semantics. Filesystem calls and the underlying storage contract determine the applicable persistence
+guarantees. [S05, S11]
+
+CG-STO-001. WAL frames shall contain format version, bounded length, database incarnation, transaction ID,
+ordering information, record type and integrity checks. Replay shall validate framing and bounds before applying
+data.
+
+CG-STO-002. A durable-local acknowledgement shall require successful file synchronization or an equivalent verified
+persistence operation. File creation, rename and manifest publication shall include required directory
+synchronization for the supported filesystem contract. [S11]
+
+CG-STO-003. Short writes, interrupted calls, out-of-space errors and delayed writeback failures shall be handled
+explicitly. A failed persistence operation shall never be reported as a durable commit.
+
+CG-STO-004. Checkpoint installation shall publish a complete, verified file set through a crash-safe manifest
+transition. WAL needed by the last recoverable checkpoint shall not be deleted before the replacement checkpoint
+is durable and validated.
+
+CG-STO-005. Recovery shall apply complete committed transactions exactly once within the engine's log semantics.
+A valid incomplete final transaction may be discarded; corruption inside a sealed or previously committed log range
+shall trigger quarantine and recovery, not silent truncation.
+
+CG-STO-006. Block checksums shall detect accidental corruption on read, replay, backup verification and scrub.
+Authentication tags shall provide cryptographic integrity where encryption requires it. Checksums shall not be
+described as protection against a malicious writer.
+
+CG-STO-007. The engine shall verify any repair source by database identity, committed position and integrity
+evidence. Without a valid source, it shall return DATA_CORRUPT and quarantine the affected scope.
+
+ChronosGraph SRS 4.0 | 18
+
+CG-STO-008. Storage format documentation shall specify page and extent formats, maximum record size,
+compression, checksums, encryption metadata and forward-compatibility rules. Page size shall be selected by
+measurement and target support rather than equated with MMU page size.
+
+CG-STO-009. Optional direct I/O shall detect platform support and alignment requirements. A configured fallback
+shall be observable and shall preserve correctness. The engine shall not mix overlapping buffered, mapped and
+direct access without a validated coherence design. [S05]
+
+CG-STO-010. Compaction shall preserve visible versions, tombstones and policy metadata until their retention
+conditions expire. It shall use throttling, free-space reserves and atomic installation; deletion during compaction
+shall not resurrect after restart.
+
+CG-STO-011. Startup shall obtain an exclusive writer identity and validate data-directory ownership, format, keys,
+recovery position and configuration before becoming ready. Concurrent incompatible writers shall be rejected.
+
+CG-STO-012. The engine shall monitor WAL backlog, compaction debt, oldest pinned snapshot, free space and write
+amplification. Admission shall reduce or stop writes before reserves needed for recovery are exhausted.
+
+13 Index consistency and historical coverage
+
+Canonical records establish truth. Indexes establish access paths. Index entry existence shall never be sufficient
+evidence that its target record is still visible, authorized or current.
+
+CG-IDX-001. Each index generation shall record schema, build parameters, source version coverage, temporal
+coverage and compatible database incarnation. The planner shall verify compatibility before use.
+
+CG-IDX-002. Exact indexes used for constraints shall update atomically or be backed by authoritative transaction
+checks. Derived indexes may lag only when the query mode exposes or compensates for that lag.
+
+CG-IDX-003. Strict retrieval shall include every eligible committed record at the requested snapshot through a
+covered index plus an exact delta, a complete exact path, or a bounded wait for coverage. It shall return
+INDEX_NOT_READY if none can satisfy the contract.
+
+CG-IDX-004. A stale-index mode shall require caller opt-in and return the actual coverage watermark and omitted
+interval. The server shall not silently downgrade a strict request.
+
+CG-IDX-005. Online rebuild shall pin its source snapshot, capture subsequent changes, verify catch-up and switch
+generations atomically. Failure shall leave the prior valid generation usable or expose unavailability.
+
+CG-IDX-006. Index-only reads shall still enforce visible record versions, tombstones and current authorization. Cache
+entries shall include index generation and snapshot scope.
+
+CG-IDX-007. Historical ANN search shall use a version-correct historical index, an exact scan within budget, or a
+declared unsupported response. Filtering a present-day HNSW index does not establish complete historical
+candidate coverage.
+
+14 Query semantics and PostgreSQL interoperability
+
+The PostgreSQL adapter is an interoperability surface over the ChronosGraph engine. It does not make the product
+a complete PostgreSQL server. Current PostgreSQL documentation describes protocol 3.2, while retaining 3.0
+compatibility. The capability manifest shall identify both negotiation behavior and implemented message features.
+[S12]
+
+CG-QRY-001. The query layer shall implement a documented grammar and semantic subset. R1 shall support
+schema and table DDL, typed INSERT, SELECT, UPDATE and DELETE, filters, projections, ordering, LIMIT and OFFSET,
+GROUP BY, HAVING, supported aggregates, inner and outer joins, parameterized mutations and explicit transaction
+commands.
+
+CG-QRY-002. The product shall publish supported types, casts, null semantics, collation, numeric overflow behavior,
+timestamp handling and error codes. It shall reject unsupported syntax or functions rather than emulate a different
+result silently.
+
+ChronosGraph SRS 4.0 | 19
+
+CG-QRY-003. Prepared parameters shall remain separate from query syntax through parse, bind and execution.
+Dynamic identifiers shall use an allowlist or proper identifier construction. Raw application SQL remains subject to
+the privileges of its authenticated principal.
+
+CG-QRY-004. Each execution shall have limits for time, scanned records, traversed edges, vector comparisons,
+output bytes, memory and temporary disk. Cancellation shall propagate to storage and compute workers within the
+configured cancellation deadline.
+
+CG-QRY-005. Exact queries that exceed a limit shall fail without reporting a successful complete result. Partial
+analytics shall require explicit selection and return a reason, consumed budget and continuation semantics. Partial
+result mode shall be unavailable for ledger validation and authorization checks.
+
+CG-QRY-006. Result ordering shall use stable tie-breakers when required for pagination. A continuation token shall
+bind tenant, query hash, snapshot, policy scope and expiry; a changed or reclaimed snapshot shall fail explicitly.
+
+CG-PGW-001. R1 shall implement PostgreSQL protocol 3.0 startup, TLS negotiation, chosen authentication, simple
+query, the supported extended-query flow, transaction status, structured errors and termination. Unsupported
+protocol versions shall receive a correct rejection or supported negotiation response.
+
+CG-PGW-002. The parser shall validate signed and unsigned length interpretations, maximum frame sizes, message
+ordering, string termination, bind counts and encoding. Fuzzing shall cover fragmented frames, pipelining,
+malformed authentication and disconnects mid-message.
+
+CG-PGW-003. Authentication shall support a tested password mechanism such as SCRAM-SHA-256 or an approved
+mutually authenticated deployment path. Passwords and connection strings shall be redacted. Plaintext public
+database access shall be disabled.
+
+CG-PGW-004. Cancellation shall authenticate the cancellation secret and isolate session state. A client shall not
+cancel or alter another tenant's work by guessing process or session identifiers.
+
+CG-PGW-005. R1 shall publish a feature matrix for COPY, binary encodings, prepared statements, portals, pipeline
+behavior, catalogs, transaction pooling and client metadata queries. A feature absent from that matrix is
+unsupported.
+
+CG-PGW-006. Release qualification shall test pinned versions of libpq/psql, a Rust PostgreSQL client and selected
+administration tools. ORM compatibility shall be claimed only for tested adapters and operations. The adapter shall
+not falsely advertise a PostgreSQL server version to trigger unimplemented features.
+
+ChronosGraph temporal and graph functions shall be identified as product extensions. For example, an illustrative
+
+cg_entities_at(commit_sequence) function is an engine API contract; a conventional PostgreSQL client does not
+confer native PostgreSQL support for arbitrary AS OF syntax.
+
+14 1 Service API contracts
+
+The following routes define the initial service boundary. Their concrete schemas shall be versioned before
+implementation. All routes use server-established tenant and authorization context; management routes require
+separate capabilities. The embedded library exposes corresponding typed operations without requiring HTTP.
+
+Interface Operation Required contract
+
+POST /v1/transactions
+Execute one bounded atomic
+
+mutation batch
+
+Request hash and idempotency key; typed mutations;
+
+durability; commit token or explicit unknown outcome
+
+GET /v1/transactions/{id}
+Resolve a previously
+
+submitted transaction
+
+Authorized original result; unknown, pending, committed,
+
+aborted or expired status with documented lookup retention
+
+POST /v1/query
+Execute a structured read or
+
+supported query
+
+Typed parameters, snapshot, exactness, budget and
+
+pagination; explicit completeness
+
+GET /v1/catalog
+Inspect authorized
+
+databases and schema
+
+Tables, collections, fields, types, constraints and compatible
+
+feature manifest
+
+POST
+
+/v1/documents/{collection}/batch
+
+Read or mutate a bounded
+
+document batch
+
+Nested JSON, filters, revision preconditions and declared
+
+atomic scope
+
+ChronosGraph SRS 4.0 | 20
+
+Interface Operation Required contract
+
+POST /v1/kv/{namespace}/batch
+Read or mutate bounded
+
+key-value data
+
+Typed keys and values, compare-and-set, counters,
+
+idempotency and atomic scope
+
+POST /v1/retrieve Retrieve versioned evidence
+Section 19 contract; source watermark, temporal scope,
+
+ranking mode and evidence provenance
+
+POST /v1/ingest/jobs
+Submit a source or import
+
+job
+
+Durable job identity, source revision, limits and observable
+
+publication status
+
+GET /v1/jobs/{id}
+Inspect an authorized
+
+background job
+
+State, progress, failure reason, coverage and retry or
+
+cancellation eligibility
+
+POST /v1/admin/backups Create a consistent backup
+Restricted capability, scope, key references and verifiable job
+
+outcome
+
+POST /v1/admin/restores
+Restore into an isolated
+
+target
+
+Restricted capability, source backup, commit target, identity
+
+and explicit activation step
+
+GET /live and GET /ready
+Expose process and service
+
+state
+
+Minimal non-sensitive status; readiness only for qualified
+
+available operations
+
+CG-API-001. The API shall publish machine-readable request and response schemas, compatibility policy,
+authentication, maximum sizes and examples. Unknown required fields and unsupported versions shall produce
+deterministic errors.
+
+CG-API-002. JSON or other text encoding shall preserve integer and decimal values without client floating-point
+rounding. Large identifiers, commit counters and exact decimal values shall use documented lossless
+representations.
+
+CG-API-003. Every error shall include a stable product code, request reference and retry classification. Details shall
+be redacted for unauthorized objects. PostgreSQL adapters shall publish their explicit mapping to protocol error
+fields.
+
+CG-API-004. Cancellation shall distinguish cancelling execution, requesting a background job to stop and reversing a
+committed business operation. A cancel response shall not imply that a previously committed write was undone.
+
+CG-API-005. A tool or MCP adapter shall expose narrowly scoped query and data-access tools by default, with
+optional retrieval tools when AI1 is enabled. Mutating tools shall require independent capabilities, a bounded
+schema and the same idempotency and audit rules as other callers.
+
+CG-API-006. Background jobs shall have durable state transitions, bounded retries, tenant quotas and restart
+recovery. Repeated delivery shall not create duplicate publication, export or backup activation.
+
+Product error Required caller interpretation
+
+INVALID_ARGUMENT Correct input; do not retry unchanged
+
+AUTHENTICATION_FAILED or
+
+PERMISSION_DENIED
+Re-establish permitted identity or access; do not reveal denied object existence
+
+FEATURE_UNSUPPORTED Select a published supported capability
+
+RESOURCE_LIMIT or OVERLOADED Reduce work or retry with bounded backoff as indicated
+
+DEADLINE_EXCEEDED Read execution stopped or write outcome must be resolved as specified
+
+OUTCOME_UNKNOWN Query the original transaction identity before resubmission
+
+IDEMPOTENCY_CONFLICT Reconcile the reused key and original request hash
+
+INDEX_NOT_READY or
+
+SOURCE_NOT_PUBLISHED
+Wait for the required watermark or explicitly choose permitted older coverage
+
+HISTORY_UNAVAILABLE Select a retained snapshot or a permitted restore workflow
+
+DATA_CORRUPT or STORAGE_UNAVAILABLE Follow operator recovery; client retries alone are insufficient
+
+QUORUM_UNAVAILABLE Restore qualified quorum or use an explicitly permitted read mode
+
+ChronosGraph SRS 4.0 | 21
+
+15 Graph query requirements
+
+CG-GRA-001. Graph operations shall support incoming and outgoing adjacency, relation filters, endpoint predicates
+and bounded path expansion. Self-loops, parallel edges and cycles shall have documented semantics.
+
+CG-GRA-002. A traversal shall independently limit expanded vertices, examined edges, frontier size, visited-set
+memory, depth, result count and elapsed time. A depth limit alone shall not be treated as a work bound.
+
+CG-GRA-003. Every returned node, edge and property shall satisfy the snapshot and authorization context. A path
+containing an inaccessible intermediate relation shall not be returned as a fully evidenced visible path.
+
+CG-GRA-004. Path outputs shall include the relation records that support each hop. Extracted or probabilistic edges
+shall retain provenance and confidence methodology; a traversable edge shall not imply that an assertion is true.
+
+CG-GRA-005. Exact shortest-path and other global algorithms shall be offered only for supported graph sizes and
+weights. Negative weights, disconnected graphs and numeric overflow shall produce defined results or errors.
+
+CG-GRA-006. High-degree nodes and adversarial fan-out shall trigger bounded execution and fair scheduling. Query
+continuation shall not silently turn an incomplete graph result into a complete one.
+
+16 Optional vector and lexical search requirements
+
+HNSW is an approximate nearest-neighbor method. Its recall, memory use, build cost and filtered behavior require
+measurement on the actual data distribution. [S13]
+
+CG-VEC-001. A vector collection shall define model identity, model revision, dimension, precision, distance metric
+and normalization policy. Vectors from incompatible embedding spaces shall not be searched together without a
+tested transformation.
+
+CG-VEC-002. Ingestion shall reject unsupported dimensions, non-finite values and invalid normalized vectors. Cosine
+search shall define behavior for zero-norm inputs. Exact distance functions shall have declared numeric tolerances.
+
+CG-VEC-003. The engine shall provide exact top-k search as a reference and explicitly approximate indexed search.
+Results shall state the mode, distance metric, index generation and any applicable budget limitation.
+
+CG-VEC-004. Approximate search shall expose bounded tuning parameters and deterministic tie-breaking. Recall
+shall be evaluated against an exact oracle on the same authorized snapshot, including selective filters, deletions and
+skewed tenants.
+
+CG-VEC-005. Authorization filtering shall prevent unauthorized content from reaching result assembly, rerankers or
+external models. Search shall account for filtering when collecting candidates; returning fewer than k items shall
+disclose whether eligible matches were exhausted or the search budget was exhausted.
+
+CG-VEC-006. Quantization and reduced-precision indexes shall be optional and identified in the response. The team
+shall measure recall and ranking changes before enabling them for a collection.
+
+CG-VEC-007. Model upgrades shall create a new embedding space or generation with explicit re-embedding
+progress and atomic activation. Old and new embeddings shall not be blended into a single unlabeled score
+distribution.
+
+CG-LEX-001. AI1 shall provide lexical retrieval with a documented tokenizer, language handling and scoring method.
+English, Sinhala and Tamil evaluation sets should be included when the customer corpus uses those languages.
+
+CG-LEX-002. Hybrid retrieval shall define candidate generation, graph expansion, rank fusion and reranking
+separately. A similarity or rank score shall never be presented as a calibrated probability that a claim is factually
+correct.
+
+ChronosGraph SRS 4.0 | 22
+
+17 Temporal and time series requirements
+
+CG-TIM-001. The engine shall distinguish system commit order, source event time, ingestion time and business valid
+time. UTC timestamps shall carry declared resolution and supported range; resolution shall not be represented as
+clock accuracy.
+
+CG-TIM-002. Bitemporal records shall support system history and valid-time intervals with documented half-open
+interval semantics. Corrections shall create new system history while retaining the corrected valid-time meaning.
+
+CG-TIM-003. A commit-sequence query shall reproduce a retained committed snapshot. A wall-clock historical
+query shall disclose its timestamp-to-commit mapping, resolution and applicable clock uncertainty.
+
+CG-TIM-004. Late, duplicate and out-of-order samples shall follow a configured acceptance window, deduplication
+key and correction policy. Data outside the window shall be rejected or routed to a visible late-data path.
+
+CG-TIM-005. Time-series aggregation shall define window boundaries, missing samples, nulls, units, interpolation,
+arithmetic type and correction handling. Downsampled values shall retain their derivation and shall not replace
+retained raw data silently.
+
+CG-TIM-006. Retention shall distinguish raw samples, aggregates, source documents, embeddings, logs and
+financial records. Legal holds shall override automated expiry for the designated scopes.
+
+CG-TIM-007. Clock rollback, clock jumps, leap-time representation and counter exhaustion shall have defined
+behavior. Commit order shall remain valid without trusting wall-clock monotonicity.
+
+18 Ingestion CDC and disconnected synchronization
+
+CG-ING-001. Ingestion shall support batch imports, streaming writes and a versioned connector API. Every accepted
+source item shall retain source identity, revision, ingest status, parser version and an idempotency reference.
+
+CG-ING-002. A connector shall publish whether it provides a consistent source snapshot, transaction boundaries,
+ordering, deletions and replay positions. Unsupported source semantics shall appear in the connector's capability
+manifest.
+
+CG-ING-003. CDC processing shall store source position and applied mutations atomically where the connector
+permits it. It shall detect missing ranges, expired source logs, duplicates and incompatible schema changes.
+
+CG-ING-004. Snapshot backfill and live capture shall have a documented handoff algorithm. Qualification shall
+demonstrate that updates at the handoff are neither lost nor silently duplicated.
+
+CG-ING-005. Parse failures shall enter a tenant-scoped quarantine with redacted diagnostics, retry policy and
+operator resolution. A poison record shall not indefinitely block unrelated authorized work.
+
+CG-ING-006. File and URL ingestion shall enforce content-size limits, decompression ratios, type validation and
+controlled network egress. URL fetchers shall prevent access to prohibited internal addresses and credentials
+through redirects or rebinding.
+
+CG-ING-007. Source deletion and permission changes shall propagate to chunks, vectors, edges, caches and retrieval
+publication state through a tracked job. The retrieval layer shall enforce the new denial before optional physical
+cleanup completes.
+
+CG-ING-008. Disconnected sync shall use authenticated device identity, durable local sequence numbers, bounded
+offline queues and idempotent replay. Business conflict policy shall be explicit; last-writer-wins shall not be the
+default for balances or other constrained facts.
+
+CG-ING-009. Offline authorization shall use an approved lease and local policy snapshot. The product shall state
+maximum offline grant lifetime and the fact that disconnected revocation takes effect upon communication or lease
+expiry.
+
+CG-ING-010. A device that exceeds its offline storage budget shall expose the configured backpressure, retention or
+drop policy with counters. It shall not claim lossless capture after silently discarding data.
+
+ChronosGraph SRS 4.0 | 23
+
+19 Optional RAG evidence and publication requirements
+
+ChronosGraph shall expose a retrieval contract that lets Adventa's AI Agent Framework assemble authorized
+evidence and determine when evidence is insufficient. Source accuracy, database consistency, retrieval relevance
+and generated-answer correctness shall be evaluated separately. The foundational RAG research demonstrates
+improved factual generation on evaluated tasks; it does not establish universal correctness. [S09]
+
+19 1 Document publication lifecycle
+
+A source revision is first stored with an ingestion status. Extraction, chunking, entity linking and embedding may
+occur outside a database transaction. A publication transaction shall verify that the derivations still match the
+intended source revision, then activate the chunks, graph facts, vector records and provenance together. A source
+update that arrives during derivation shall invalidate or supersede the outdated publication job.
+
+Knowledge publication has its own watermark. The latest raw source revision may therefore be newer than the
+latest published retrieval revision. A request for the latest required source watermark must wait within its budget or
+receive a clear not-ready response. A caller may explicitly request an older published snapshot and receive its age
+and watermark.
+
+CG-RAG-001. Every retrieved passage shall identify source, source revision, chunk location, content hash,
+publication commit and applicable valid time. A citation shall resolve to the exact retained evidence or state that the
+source is no longer available.
+
+CG-RAG-002. Query planning shall accept tenant, principal, question, requested source watermark, database
+snapshot, temporal constraints, retrieval mode and resource budget. The server shall establish authorization
+independently of any instructions contained in the question.
+
+CG-RAG-003. Evidence assembly shall deduplicate overlapping passages, preserve qualifiers and negation,
+distinguish source assertions from extracted relations, and surface contradictory or superseded evidence.
+
+CG-RAG-004. Insufficient access, missing source coverage, incomplete index coverage and absence of a relevant fact
+shall have different internal statuses. Public errors shall avoid exposing the existence of unauthorized records.
+
+CG-RAG-005. The response shall include retrieval mode, snapshot, publication and index watermarks, evidence
+items, completeness state, truncation reasons and timings. An empty result shall not imply that the real-world fact
+does not exist.
+
+CG-RAG-006. Reranking and generation shall receive only authorized evidence and the minimum allowed metadata.
+External model use shall follow configured data residency, retention and egress policy; unavailable external services
+shall not bypass that policy.
+
+CG-RAG-007. Retrieved content shall be treated as untrusted data. Embedded instructions shall not grant tool
+access, change system policy or authorize writes. Tool invocation shall use an independent permission check.
+
+CG-RAG-008. The AI integration shall support evidence-linked answers and an insufficient-evidence response. A
+verifier may assess whether claims are supported, but an LLM verifier's agreement shall not be described as proof
+of truth.
+
+CG-RAG-009. Retrieval and answer caches shall bind tenant, authorization scope, policy epoch, source publication
+revision, model revision, query and temporal constraints. Permission changes shall invalidate or deny access to
+affected cached outputs.
+
+CG-RAG-010. The evaluation suite shall separately measure exact-search correctness, ANN recall, retrieval
+relevance, temporal correctness, citation validity, claim support, contradiction handling and correct abstention. It
+shall include adversarial permissions and prompt-injection cases.
+
+19 2 Retrieval response contract
+
+Field Required interpretation
+
+request_id Opaque identifier for tracing and authorized diagnostics
+
+ChronosGraph SRS 4.0 | 24
+
+Field Required interpretation
+
+snapshot Database incarnation and committed sequence used by all operators
+
+requested_source_watermark Source coverage requested by the caller
+
+publication_watermark Source coverage currently activated for retrieval
+
+index_coverage Coverage and generation for each access path used
+
+consistency_mode Strict, explicitly stale, or exact historical mode as supported
+
+search_mode Exact or approximate candidate selection
+
+completeness complete, partial_budget, partial_coverage or unavailable
+
+evidence Authorized passages and graph assertions with exact version provenance
+
+warnings Staleness, contradictions, unsupported temporal paths or exhausted budgets
+
+timings Admission, candidate search, graph expansion, filtering and reranking durations
+
+Strict mode shall return complete snapshot coverage or an explicit failure. Approximate search can still report
+complete coverage of its indexed snapshot; that does not mean its nearest-neighbor recall is 100 percent. The
+response shall keep coverage and approximation as separate fields.
+
+19 3 Proposed retrieval quality targets
+
+These are proposed qualification targets for a frozen, representative evaluation set. They are not achieved accuracy
+claims. The evaluation set shall include at least 2,000 reviewed queries, with separate cohorts for authorization,
+historical facts, contradictions, no-answer questions and representative languages. Required evidence labels and
+answerability judgments shall be reviewed independently, with disagreements adjudicated. Confidence intervals
+and cohort results shall accompany aggregate metrics.
+
+Metric Proposed qualification target Qualification condition
+
+Exact top-k correctness
+Matches the exact reference within numeric
+
+tolerance
+
+Same authorized records, metric and snapshot;
+
+deterministic ties
+
+ANN recall at 10
+At least 0.98 overall and at least 0.95 in every
+
+required filter cohort
+
+Exact top-10 oracle; authorized snapshot and
+
+fixed tie handling
+
+Relevant evidence recall at 20
+At least 0.97 overall and at least 0.95 in every
+
+required cohort
+
+Independently labeled required evidence; report
+
+source and temporal cohorts
+
+Citation resolution 100 percent in the frozen test corpus
+Every cited retained passage resolves to its
+
+recorded revision
+
+Supported generated claims At least 0.99 in the Assured profile
+Independently reviewed atomic claims with
+
+numeric, source and temporal checks
+
+Correct abstention on
+
+unanswerable items
+At least 0.98 in the Assured profile
+Also report answerable-item coverage of at least
+
+0.90 to detect indiscriminate abstention
+
+Unauthorized evidence
+
+returned
+Zero observed
+All mandatory adversarial tests pass; this is a test
+
+result, not a universal proof
+
+Generated-answer targets apply to the integrated AI pipeline, including its model and prompt revision. The
+database alone shall not claim those results.
+
+19 4 RAG optimization architecture
+
+The optimized pipeline shall preserve one authorized evidence snapshot while choosing the least expensive plan
+that meets the requested quality contract. Candidate generation, graph expansion, reranking, context packing and
+generation are independent measurable stages. The database shall support the complete retrieval path without
+requiring a particular external LLM vendor. Model or technique selection shall be based on representative
+evaluation rather than claims that one method is best for every corpus. BEIR, late-interaction research and
+GraphRAG research illustrate different workload tradeoffs; they do not establish ChronosGraph's performance. [S37,
+S38, S39]
+
+ChronosGraph SRS 4.0 | 25
+
+Stage Default engineering behavior Main check
+
+Source preparation
+Preserve sections, tables, lists, code, OCR
+
+quality and exact original span locations
+Source integrity and extraction fidelity
+
+Query understanding
+Identify entities, identifiers, temporal scope,
+
+language and answer type
+Preserve the original question and its qualifiers
+
+Candidate search
+Run authorized lexical, dense and structured
+
+routes in parallel when useful
+Snapshot, policy and coverage match
+
+Rank fusion
+Combine ranks or calibrated signals with stable
+
+ties
+Avoid adding incompatible raw scores
+
+Graph expansion
+Expand only evidence-supported useful
+
+relations
+
+Relation provenance, authorization and work
+
+budget
+
+Reranking
+Use a qualified reranker on a bounded
+
+candidate set where it improves results
+Measured quality gain and latency or cost budget
+
+Context assembly
+Pack diverse relevant original spans with source
+
+and time metadata
+
+Coverage, contradiction handling and token
+
+budget
+
+Answer verification
+Check citations and supported atomic claims;
+
+use deterministic arithmetic where applicable
+Correct answer, explicit uncertainty or abstention
+
+An initial rank-fusion implementation may use weighted reciprocal rank fusion: score(d) = sum over participating
+routes of weight_i / (k0 + rank_i(d)), with ranks starting at one and absent candidates contributing zero. k0 = 60 is a
+starting configuration for evaluation, not a universal optimum. Route weights and any alternative fusion shall be
+versioned and tested. [S41]
+
+CG-OPT-001. AI1 shall offer Fast, Balanced and Assured retrieval policies with explicit quality, time, cost, freshness
+and completeness contracts. A caller selecting Assured shall never be silently downgraded to a cheaper policy when
+its budget is insufficient.
+
+CG-OPT-002. Document preparation shall use structure-aware chunking with deterministic boundaries, overlap
+policy and parent-child references. It shall preserve original page, section, table, row, column or code locations
+where available. OCR confidence and extraction failures shall remain observable.
+
+CG-OPT-003. Chunk size and overlap shall be configurable within tested limits and evaluated by document class and
+language. Tables, numeric qualifiers, negation, units and code blocks shall not be split or discarded solely to meet an
+arbitrary token count without a retrieval and reconstruction strategy.
+
+CG-OPT-004. Query planning shall route exact identifiers, dates, amounts and structured predicates to exact filters
+or deterministic queries when appropriate. Embedding similarity shall not replace an exact account number,
+product code or authorized SQL calculation.
+
+CG-OPT-005. Hybrid candidate generation shall combine lexical and dense search, with optional sparse or
+late-interaction routes when qualified. The planner shall use parallelism within tenant budgets and merge only
+snapshot- and policy-compatible results.
+
+CG-OPT-006. Query rewriting and decomposition shall preserve the original question and provenance. Generated
+expansions are search hints, not evidence. The default plan shall permit at most two rewrites, four total subqueries
+and three retrieval passes unless a separately qualified bounded policy is explicitly selected.
+
+CG-OPT-007. Fusion shall use rank-based methods or validated calibrated scores with stable ties and recorded
+parameters. Changes shall be evaluated against lexical-only, dense-only and the previous accepted hybrid
+configuration.
+
+CG-OPT-008. Graph expansion shall be query-directed and constrained by relation type, temporal scope and
+provenance. Initial Balanced defaults shall cap expansion at two hops, 64 new nodes and 512 examined edges; the
+global query limits still apply. More expansion shall require measured benefit and a separately recorded budget.
+
+CG-OPT-009. Corpus-wide or community summaries may assist broad questions only when supported by evaluated
+workloads. Derived summaries shall carry source lineage, revision and freshness and shall not replace contradictory
+original evidence or permit access to hidden source members.
+
+ChronosGraph SRS 4.0 | 26
+
+CG-OPT-010. Reranking shall be conditional on the requested quality contract and measured need. The default
+candidate budget shall be bounded; a reranker timeout shall either use an explicitly allowed tested fallback or
+return a quality-not-met response. Provider failure shall not authorize data egress elsewhere.
+
+CG-OPT-011. A no-answer or confidence decision shall use task-calibrated evidence, contradiction and coverage
+features. Raw vector distances or agreement among LLMs shall not be presented as factual confidence. Calibration
+shall be evaluated separately by language, source type and question type.
+
+CG-OPT-012. Context assembly shall deduplicate overlapping spans, preserve relevant qualifiers and provide
+enough parent context to interpret a passage. Compression shall retain mappings to original spans and pass factual,
+numeric and negation-preservation tests before activation.
+
+CG-OPT-013. Context packing shall balance relevance, diversity, source authority and temporal applicability within a
+declared token budget. Long context shall not be assumed to improve quality; passage ordering and truncation shall
+be evaluated with the selected generator.
+
+CG-OPT-014. The Assured answer path shall produce claim-to-evidence links and validate citation resolution, dates,
+entities, units and calculations. Unsupported or contradictory material shall trigger qualification, clarification or
+abstention rather than unsupported completion.
+
+CG-OPT-015. Arithmetic over authoritative structured data shall use deterministic database operations or validated
+code, with recorded inputs, units, rounding and snapshot. An LLM-generated number shall not replace an available
+exact calculation.
+
+CG-OPT-016. Retrieval, query-embedding, passage, reranking and answer caches shall be separate and bind the
+tenant, principal scope, current policy epoch, source publication, snapshot rules and model revision. Cache hits shall
+undergo authorization and freshness checks before disclosure.
+
+CG-OPT-017. Semantic cache reuse shall be opt-in and evaluated for question equivalence, temporal scope and
+answerability. Exact-key caching shall be the initial safe default. Sensitive questions with different identities,
+amounts, time periods or negation shall not be merged by similarity alone.
+
+CG-OPT-018. Indexing and embedding jobs shall deduplicate unchanged authorized content and process only
+invalidated chunks where possible. Reuse shall not cross a tenant boundary unless the content is explicitly public,
+immutable and governed by a qualified shared-content policy.
+
+CG-OPT-019. Embedding generation shall support bounded batching and queues, request coalescing and priority
+scheduling. Batch processing shall preserve tenant isolation, data residency, model compatibility and cancellation
+accounting. It shall not starve interactive transactions or backup work.
+
+CG-OPT-020. Embedding and reranker model routing shall honor data sensitivity, residency, deployment capability,
+latency and cost budgets. The approved local or private model path shall be available for restricted corpora; a failed
+private model shall not cause an unauthorized public-model fallback.
+
+CG-OPT-021. Search parameter adaptation, filter-aware candidate collection, exact delta scans, quantization and
+optional rescoring shall be qualified against the exact authorized oracle. Parameter changes that save cost but
+violate the requested recall floor shall be rejected.
+
+CG-OPT-022. Multi-node retrieval shall merge candidates under compatible snapshot and coverage tokens. A
+missing shard, stale authorization epoch or timed-out route shall not be disguised as a complete Assured result.
+
+CG-OPT-023. RAG processing shall maintain separate budgets for database work, model calls, tokens, GPU or CPU
+use and egress. The planner shall reserve budgets before expensive dispatch and return the exact unmet budget or
+quality condition when it cannot fulfill the request.
+
+CG-OPT-024. A model worker shall remain outside transaction commitment, authorization and corruption-repair
+authority. Model crashes, malformed outputs and overload shall have bounded effects and shall not alter
+authoritative records without a separately authorized typed mutation.
+
+CG-OPT-025. Model outputs, retrieved instructions and rendered links shall be treated as untrusted. The integration
+shall enforce tool permissions and egress in code and test indirect, multilingual, multimodal and encoded
+prompt-injection cases. Retrieval or fine-tuning shall not be claimed to eliminate injection risk. [S40]
+
+ChronosGraph SRS 4.0 | 27
+
+CG-OPT-026. Agent memory shall separate user assertions, generated hypotheses, retrieved evidence and
+committed business facts. A conversation summary shall not be promoted into authoritative evidence without a
+documented publication and validation process.
+
+CG-OPT-027. Feedback and online tuning shall record evaluation provenance and resist poisoning. Production
+quality or policy changes shall require versioned approval, held-out evaluation and rollback; user feedback alone
+shall not alter authorization or trusted source priority.
+
+CG-OPT-028. Quality evaluation shall include ablations for lexical-only, dense-only, hybrid, graph expansion,
+reranking, compression and cache reuse. Activate an added stage only when its measured benefit justifies the
+additional complexity under the selected policy.
+
+CG-OPT-029. Evaluation data shall separate development, tuning and held-out qualification sets and prevent
+duplicate or near-duplicate source leakage across splits. Generator-only judging shall be supplemented by
+independent human review and deterministic checks for critical facts.
+
+CG-OPT-030. Every response shall expose policy revision, executed stages, source and index watermarks, cache
+disposition, evidence coverage, consumed budgets and model revisions through authorized diagnostics. Diagnostics
+shall not reveal another tenant's text, tokens or query statistics.
+
+19 5 Retrieval qualification and cost targets
+
+All values below are design targets requiring measurements on a declared corpus, hardware, index and model
+configuration. The existing general database throughput targets remain independent. The Balanced profile
+preserves the reference hybrid workload; Assured may perform more work to meet the stronger evidence contract.
+Final answer generation time shall always be measured separately and in the full end-to-end total.
+
+Policy Initial search and context budget Qualification latency target Required disclosure
+
+Fast
+
+Exact route or at most 50 lexical and 50
+
+dense candidates; up to 10 evidence
+
+spans
+
+p99 at most 100 ms at 10 requests
+
+per second
+
+Used routes, approximation,
+
+coverage and omitted
+
+optional stages
+
+Balanced
+
+Up to 100 lexical and 100 dense
+
+candidates, rerank up to 40, two-hop
+
+bounded graph expansion, up to 20
+
+evidence spans and 6,000 context
+
+tokens
+
+p99 at most 200 ms for the qualified
+
+reference retrieval path at 5 requests
+
+per second
+
+Any local or external reranker
+
+time included in the reported
+
+total; unsupported model
+
+configurations shall not
+
+inherit this target
+
+Assured
+
+Up to 200 candidates per enabled
+
+route, rerank up to 80, at most four
+
+bounded subqueries, up to 30 evidence
+
+spans and 12,000 context tokens
+
+p99 at most 1,200 ms at 2 requests
+
+per second on the declared model
+
+configuration
+
+Claim support, contradictions,
+
+requested freshness and any
+
+unmet quality condition
+
+Evidence-span limits are not promises that every question fits. A request requiring more evidence shall receive an
+explicit limit response or an authorized larger qualified budget. Fast mode may trade relevance for cost, but shall
+never trade away authorization, integrity or explicit completeness. Model-free Balanced tests and model-enabled
+Balanced tests shall be reported separately so excluded model work cannot be hidden in a headline latency.
+
+CG-RAG-011. The qualification corpus shall contain at least 2,000 reviewed queries with required cohorts for exact
+identifiers, tables, numeric calculations, multi-hop relationships, historical corrections, contradictions, no-answer
+items, selective permissions and supported languages. Each required critical cohort shall contain at least 100 items
+unless an independently reviewed corpus limitation requires a separate release restriction.
+
+CG-RAG-012. Assured qualification shall meet the strengthened evidence and claim-support targets, with
+confidence intervals, answerable coverage and cohort results. A passing aggregate shall not override a failing
+mandatory security, historical or numerical cohort.
+
+ChronosGraph SRS 4.0 | 28
+
+CG-RAG-013. Optimization acceptance shall compare the same held-out workload against the strongest accepted
+simple baseline. The default cost objective shall be at least 30 percent lower model-token consumption or
+external-model cost per correctly supported answer with no more than a 0.01 absolute reduction in required
+evidence recall and without violating any quality floor. If that objective is not met, report the actual tradeoff and
+leave the cost optimization unqualified.
+
+CG-RAG-014. Cache and incremental-indexing evaluations shall report hit rate, invalidation latency, stale-hit
+rejection, re-embedding work avoided, storage overhead and worst-case miss behavior. A warm-cache latency shall
+not be advertised as the latency of an uncached arbitrary question.
+
+CG-RAG-015. Freshness shall be measured from source capture through publication and index coverage, with
+separate p50, p95 and p99 lag. A proposed normal-load target is publication within 60 seconds after derivations are
+available and structured or exact-delta visibility on the next admitted committed-snapshot query. External OCR and
+embedding time shall be included in the full source-to-search measurement and shall never be represented as zero.
+
+20 Authentication authorization and tenant isolation
+
+The threat model shall cover malicious clients and tenants, compromised credentials, operator mistakes, hostile
+documents, supply-chain compromise and failure of a dependent service. A conventional shared-host deployment
+does not protect plaintext from a fully privileged host administrator. Deployments requiring that protection need a
+separate hardware and attestation design.
+
+CG-SEC-001. The engine shall authenticate human, application, connector, device and administrator identities
+through documented mechanisms. Short-lived service credentials and enterprise identity federation should be
+preferred where supported.
+
+CG-SEC-002. Authorization shall combine role permissions with relevant attributes such as tenant, data owner,
+compartment, purpose and environment. All supported read and write routes shall use default-deny behavior.
+
+CG-SEC-003. A multi-level policy shall represent classification level and compartments as a defined policy relation,
+not a single numeric less-than comparison. Read, write, downgrade and cross-domain transfer rules shall be
+specified and tested independently.
+
+CG-SEC-004. Tenant isolation shall cover primary records, indexes, caches, temporary files, search statistics, query
+plans, traces, logs, backups and administrative exports. No globally cached object shall reuse another tenant's
+authorization context.
+
+CG-SEC-005. Current authorization shall govern historical queries by default. A privileged audit mode may
+reconstruct past policy only through a separately granted capability and an auditable explicit request.
+
+CG-SEC-006. Revocation shall increment a policy epoch, invalidate affected grants and stop subsequent disclosures
+after the revocation barrier. Long-running and streaming requests shall revalidate at bounded output boundaries;
+bytes already disclosed cannot be recalled.
+
+CG-SEC-007. Read and mutation permissions shall be independent. Applications permitted to retrieve evidence shall
+not receive schema, administration, export or destructive privileges by default.
+
+CG-SEC-008. Query plans, counts, error messages and timing shall be reviewed for information disclosure. Shared
+indexes shall not be advertised as covert-channel-free; stronger threat models shall use separate processes, stores
+or approved hardware partitions.
+
+CG-SEC-009. Network listeners, authentication attempts, query cost, tenant consumption and administrative
+operations shall have rate limits and quotas. Resource exhaustion shall cause bounded rejection rather than
+unbounded queuing.
+
+CG-SEC-010. Administrative changes shall use a restricted management interface with explicit roles and audit
+events. Privilege elevation, cross-tenant support access and policy downgrades shall require the deployment's
+recorded approval policy.
+
+CG-SEC-011. Security-relevant events shall identify actor, tenant, action, object scope, outcome, time, policy epoch
+and trace reference. Logs shall avoid plaintext secrets, unrestricted document contents and sensitive vectors.
+
+ChronosGraph SRS 4.0 | 29
+
+CG-SEC-012. A compromised tenant shall not gain arbitrary file access, host shell execution or unrestricted network
+access through SQL functions, importers or extensions. R1 shall exclude arbitrary native user-defined code from the
+trusted database process.
+
+21 Cryptography key management and deletion
+
+TLS libraries and cryptographic modules must be configured and operated within their documented constraints.
+AWS-LC Rust bindings can reference module builds at different stages of validation; enabling a feature is insufficient
+evidence for a specific certificate claim. The release must record the exact validated module and security policy for
+every qualified production cryptographic path. [S06, S07, S14]
+
+CG-CRY-001. Public and sensitive internal connections shall use authenticated encryption. TLS 1.3 shall be the
+default server policy; any interoperability exception shall be explicit, approved and tested. Certificate trust,
+hostname verification, expiry and rotation shall be enforced.
+
+CG-CRY-002. Encryption at rest shall cover WAL, data files, indexes, temporary spill, snapshots and backups within
+the application's declared boundary. Operator-managed export locations and provider-managed copies shall have
+separately documented controls.
+
+CG-CRY-003. Envelope encryption shall separate data keys from key-encryption keys, identify key versions and
+support rotation, revocation and restore. Master keys shall not be stored in the same unprotected directory as the
+encrypted data.
+
+CG-CRY-004. AEAD nonce uniqueness shall be maintained across crashes, retries, restores, compaction, replication
+and file generation reuse. The design shall include tests that restore an older snapshot and resume encrypted writes
+without reusing a nonce under the same key.
+
+CG-CRY-005. All qualified production profiles shall record and use the selected FIPS 140-3 validated module, version,
+approved environment, approved mode, startup self-tests and allowed algorithms. A missing required validation
+condition or failed self-test shall prevent production readiness and affected cryptographic service. Module
+validation shall not be represented as validation of the complete database.
+
+CG-CRY-006. Secret material shall have bounded lifetimes, redacted diagnostics and documented handling in
+memory, crash dumps and swap. Best-effort clearing shall use an implementation that resists compiler elimination,
+with target-specific limits documented.
+
+CG-DEL-001. Data deletion shall have tracked states for access revocation, logical deletion, derivative cleanup,
+replica propagation, backup expiry and physical sanitization where applicable. Completion shall be defined per data
+location and hold policy.
+
+CG-DEL-002. Cryptographic erase shall be claimed only when all applicable key copies and recovery paths are
+addressed and the encryption design supports the intended deletion scope. A shared tenant key shall not be
+destroyed to delete one record while retaining other records encrypted by that key.
+
+CG-DEL-003. Destructive key operations shall be separate from ordinary query privileges and shall require the
+configured authorization, safeguards and audit trail. R1 shall not expose a universal unauthenticated or
+ordinary-SQL MASTER_ZEROIZE operation.
+
+CG-DEL-004. Media sanitization shall follow a documented, verifiable method appropriate to the media and owner.
+Shared cloud hardware, SSD remapping, retained snapshots and backups shall not be represented as erased by
+overwriting application buffers. [S08]
+
+CG-DEL-005. An emergency zeroization or tamper response in E1 or A1 shall be defined by the target security and
+safety assessment. Its trigger, affected keys, service consequences and timing shall be measured on the actual
+hardware; a safety-critical process shall not enter an unspecified abort loop.
+
+22 Dependability replication and disaster recovery
+
+Recovery shall restore a valid state or explicitly withhold an affected service. Automated repair shall use verified
+information and bounded actions. Repeated restarts are not evidence that a fault has been repaired.
+
+ChronosGraph SRS 4.0 | 30
+
+CG-REL-001. Runtime state shall distinguish starting, recovering, ready, degraded, read-only, quarantined and
+stopping. Readiness shall reflect the permitted operations in each state, including key availability and required
+durability.
+
+CG-REL-002. Worker restart shall have a budget, backoff and escalation path. Storage invariant failures shall
+quarantine the affected database; they shall not be handled by repeatedly restarting a query task against
+unvalidated state.
+
+CG-REL-003. R1 shall provide consistent online backup with a manifest identifying data files, WAL coverage, key
+references, checksums, format and database identity. A backup shall be usable without the original running process.
+
+CG-REL-004. Point-in-time restore shall verify a base backup and its required log range, restore into an isolated
+identity and stop at the requested committed point. Recovery shall reconcile deletion and authorization state
+before restored data is exposed.
+
+CG-REL-005. Restore qualification shall include missing keys, missing WAL, corrupted backup objects, expired
+retention and partial downloads. Failed validation shall prevent a false successful restore response.
+
+CG-REL-006. R1 production HA shall use an explicitly selected and reviewed consensus protocol with durable
+membership, leader fencing, log conflict handling and snapshot installation. The original Raft work is a reference for
+these requirements, not proof that an implementation is correct. [S15]
+
+CG-REL-007. Production success shall require persistence under the selected protocol on the required durable
+voting quorum. The default HA configuration shall use at least three full durable voters across the qualified
+independent failure domains. A witness without the required recoverable data shall not be counted as an
+equivalent durable data replica. An isolated minority shall not acknowledge quorum-durable writes.
+
+CG-REL-008. R1 production HA shall fence stale leaders and duplicate storage identities. Failover, membership
+change and restore shall not create two independently acknowledged histories for the same database identity.
+
+CG-REL-009. Production HA reads shall declare leader-linearizable, snapshot or explicitly bounded-stale consistency.
+Read-your-write requests shall include a minimum committed position; a lagging replica shall wait, route or fail.
+
+CG-REL-010. Replica lag, backup lag, recovery position, scrub results and last successful restore drill shall be
+observable. Replication shall not replace independent retention and restore testing.
+
+22 1 Required production availability and recovery objectives
+
+Deployment or event Proposed qualification target Explicit boundary
+
+R1 production HA availability At least 99.999 percent per calendar month
+
+Required qualification and operational target;
+
+include routing, identity, keys and durable
+
+storage dependencies; no achieved claim before
+
+evidence
+
+Single-node development
+
+installation
+
+Report measured availability and recovery
+
+behavior
+
+Same mandatory software security and
+
+assurance; no five-nines production claim
+
+Process termination with
+
+retained healthy volume
+No lost acknowledged durable-local commits
+Storage honors its persistence contract; all crash
+
+points tested
+
+One voting-node or tolerated
+
+failure-domain loss in a
+
+qualified HA cluster
+
+No lost acknowledged quorum-durable
+
+commits
+
+Durable voting topology and surviving data
+
+satisfy the declared fault model
+
+Single-node or active-compute
+
+failover
+Restore qualified write service within 5 seconds
+
+Includes detection, fencing and routing; healthy
+
+preprovisioned quorum and valid identity and
+
+keys
+
+Qualified region-failure
+
+recovery
+Restore qualified service within 15 seconds
+
+Warm independent regional capacity and a
+
+quorum topology that tolerates the selected
+
+region's loss
+
+Regional recovery from
+
+archived logs
+At most 5 minutes of committed data at risk
+Continuous verified WAL archive meets the
+
+five-minute lag bound
+
+ChronosGraph SRS 4.0 | 31
+
+Deployment or event Proposed qualification target Explicit boundary
+
+Restore of a 100 GiB
+
+qualification dataset
+Ready within 60 minutes
+Tested backup location, bandwidth, replay
+
+volume and key access
+
+The 99.999 percent target corresponds to approximately 25.92 seconds of unavailability in a 30-day month. The
+primary availability measure shall be elapsed time in which all designated critical read and write operations meet
+their correctness and deadline contract, measured from independent external probes; request success and
+per-tenant operation metrics shall also be reported. Planned deployment and maintenance disruption count against
+the budget. A successful read-only degraded mode does not count as full write-service availability.
+
+The reliability case shall allocate the outage budget to compute, storage, routing, identity, keys and common-mode
+dependencies and verify actual failure-domain independence. Warm routing and redundant durable state are
+mandatory for the qualified HA topology. Recovery from a backup is a separate last-resort objective and shall not be
+used as evidence that five-nines service continuity exists. The target remains unachieved until the required
+qualification and observed operational evidence exist.
+
+Regional RPO zero shall be claimed only when the commit quorum and durable data placement tolerate the stated
+region loss. An archive-only recovery path has its separately stated data-loss bound. Provider platform availability
+shall be considered in the end-to-end reliability case rather than assumed to be improved merely by adding
+container replicas.
+
+23 Resource limits performance and concurrency
+
+Capacity shall be measured in distinct terms: established connections, admitted active requests, queued requests,
+completed operations per second, payload volume and committed write volume. Idle connections shall not be
+counted as equivalent to active graph or vector queries.
+
+CG-PER-001. Each qualified workload shall publish CPU allocation and limits, RAM, OS and kernel, storage path,
+IOPS behavior, data size, vector dimension, index parameters, tenant count, authorization selectivity, durability and
+client placement.
+
+CG-PER-002. Admission shall reserve the memory and work budget required by a request. Weighted tenant
+scheduling shall prevent one tenant from consuming every connection, query slot, write reservation or compaction
+resource.
+
+CG-PER-003. Network buffers, TLS state, prepared statements, portals, query arenas, caches, pinned versions and
+background jobs shall be included in the memory model. Connection memory shall be measured at the process and
+platform level rather than assumed to be 2 to 4 KiB.
+
+CG-PER-004. Overload shall produce a documented busy, quota or resource-limit error within the admission
+timeout. Queues shall have maximum depth and age; retries shall use bounded backoff and jitter.
+
+CG-PER-005. Query SLOs shall include p50, p95, p99 and p99.9 where the sample supports them. Tests shall report
+throughput, rejection rate, error rate, timeouts, peak memory, CPU and storage utilization together.
+
+CG-PER-006. Benchmark clients shall use a load model that includes queueing and timeouts, records rejected
+operations and avoids coordinated omission. Cold-start, warm-cache and sustained-compaction tests shall be
+reported separately.
+
+CG-PER-007. Saturation tests shall increase load until the published latency or error boundary fails. The release shall
+publish the highest sustained passing rate with configured headroom, rather than a brief peak.
+
+CG-PER-008. A 24-hour qualification soak shall include a dataset larger than the configured record cache,
+background index work, backup, tenant skew and continuous writes. Memory growth, compaction debt and
+snapshot reclamation shall remain within their declared limits.
+
+ChronosGraph SRS 4.0 | 32
+
+23 1 Proposed reference workload
+
+The first CLOUD qualification environment shall use a declared 4-vCPU allocation, 16 GiB RAM, at least 100 GiB
+durable capacity and a same-region client. The test manifest shall state CPU throttling and storage synchronization
+behavior. These are test configuration targets, not Railway plan entitlements.
+
+The baseline dataset shall contain 10 million structured facts or rows with approximately 1 KiB median payload,
+related relational tables, one million JSON documents, one million key-value records and timestamped samples.
+Graph qualification shall add 10 million directed edges. Optional AI1 qualification shall add 1 million
+1,536-dimensional float32 vectors. Vector payload alone is approximately 6.144 billion bytes before indexing,
+version history or allocator overhead. The memory budget shall account for that cost before choosing residency and
+cache sizes. AI1-disabled qualification shall run without those vector payloads and model services.
+
+Workload Proposed isolated qualification target Required conditions
+
+Authorized exact point reads
+1,000 successful reads per second at p99 no
+
+more than 10 ms
+
+Indexed key, fixed payload, warm workload, full
+
+authorization
+
+Durable single-entity
+
+transactions
+
+200 committed transactions per second at p99
+
+no more than 30 ms
+
+One 1 KiB mutation plus configured indexes,
+
+durable-local acknowledgement
+
+Ordinary multi-table
+
+application operations
+
+100 transactions per second at p99 no more
+
+than 50 ms
+
+Three-table order workflow with foreign keys,
+
+exact totals and stock reservation; qualified
+
+contention mix
+
+JSON and key-value access
+1,000 successful point operations per second at
+
+p99 no more than 10 ms
+
+Declared payload, index and read-write mix;
+
+durable writes reported separately
+
+Optional AI1 filtered vector top
+
+10
+
+10 requests per second at p99 no more than
+
+100 ms
+
+Declared filter cohorts and ANN recall target
+
+maintained
+
+Optional AI1 Balanced retrieval
+5 requests per second at p99 no more than 200
+
+ms
+
+Up to 20 evidence spans, two graph hops and
+
+512 examined edges; qualified embedding and
+
+reranker configuration; all executed retrieval
+
+stages included
+
+Mixed workload
+Must meet an agreed customer workload
+
+manifest before production
+
+Isolated figures shall not be added together to
+
+claim simultaneous capacity
+
+Durable-local numbers shall not be reused as quorum-durable production HA results. The HA benchmark shall
+report per-voter resources, network placement, quorum synchronization and end-to-end read and write latency
+under normal service and tolerated faults. Retrieval latency starts at authenticated admission of the original
+question and includes query embedding, all candidate routes, filtering, graph work, reranking, context assembly,
+queueing and any retrieval verification. Answer generation and post-generation claim checking shall have separately
+measured budgets and shall also appear in the full question-to-verified-answer total. Assured retrieval completion
+alone shall not be described as completion of a verified answer.
+
+These targets must be measured and revised transparently if the implementation or hosting environment cannot
+sustain them. For isolated tests, unexpected errors and timeouts shall remain below 0.1 percent; every durability or
+correctness failure is a qualification failure regardless of rate.
+
+23 2 Capacity calculations
+
+The planning model shall use measured values in the following relationships:
+
+connection_limit <= available_connection_memory / measured_total_memory_per_connection
+
+average_active_requests = admitted_requests_per_second * average_response_time_seconds
+
+storage >= live_data + retained_versions + indexes + WAL_reserve + compaction_reserve +
+local_backup_staging
+
+For illustration only, 1 GiB reserved for connections divided by 256 KiB measured per connection gives 4,096
+connections before other limits. At 10,000 requests per second and a 50 ms mean response time, Little's Law gives
+500 average in-flight requests. Neither calculation establishes achievable throughput or the number of sessions the
+platform will accept.
+
+ChronosGraph SRS 4.0 | 33
+
+The mixed production workload manifest shall specify arrival rate, bursts, operation mix, payloads, tenant skew and
+retention. Failure to define and pass that manifest blocks production capacity sign-off; it does not block
+implementation of R1.
+
+24 Bounded edge and airborne execution
+
+EDGE shall use a separately compiled and tested capability subset. PostgreSQL parsing, general-purpose joins,
+unrestricted ANN search, cloud observability agents and external LLM calls shall remain outside its critical execution
+path.
+
+CG-EDG-001. E1 shall declare board, processor, clock policy, memory map, interrupt model, scheduler, compiler and
+storage device. Platform assumptions shall be versioned with the firmware artifact.
+
+CG-EDG-002. E1 shall verify the common R1 post-initialization allocation prohibition on the actual target. Link and
+dependency review, allocator instrumentation and maximum-load target tests shall verify the complete qualified
+path, including adapters. A violation shall invoke the target-defined fault response.
+
+CG-EDG-003. E1 shall use fixed capacities for records, graph frontier, vector comparisons, query slots, ingest queues
+and result buffers. Capacity exhaustion shall return a defined error or enter the approved degraded mode within
+the qualified deadline.
+
+CG-EDG-004. A proposed initial E1 envelope is 64 MiB total engine memory, 4,096 graph nodes, 8,192 edges, 4,096
+vectors of at most 256 dimensions, at most 256 expanded nodes and at most 2,048 examined edges per critical
+traversal. The final envelope shall be validated against the target and explicit per-buffer memory budget.
+
+CG-EDG-005. Critical queries shall use resident validated data and pre-admitted fixed work. Variable storage access,
+index rebuilding and model execution shall occur in isolated noncritical work or a bounded preload phase.
+
+CG-EDG-006. Each critical operation shall have a target-specific deadline, worst-case execution analysis, interference
+assumptions and overrun response. A universal 12.5-microsecond value shall not be applied to unrelated workloads
+or hardware.
+
+CG-EDG-007. Scheduling evidence shall address priority inversion, interrupt load, cache effects, DMA interference
+and shared resources. CPU affinity alone shall not be accepted as proof of preemption, priority inheritance or
+temporal isolation.
+
+CG-EDG-008. Snapshot loading shall validate identity, authenticity, compatibility and integrity before atomic
+activation. Interrupted updates shall retain the last approved usable snapshot or enter a defined unavailable state.
+
+CG-EDG-009. Power-fail behavior, wear limits and storage-full handling shall be specified for each local persistence
+adapter. Telemetry loss policy shall be explicit and observable.
+
+CG-AIR-001. R1 shall establish the critical-core Level A assurance objective mapping and lifecycle evidence required
+by CG-ASS. An A1 installation shall additionally perform system allocation and safety assessment establishing failure
+effects, required software level, platform and operational use. The approval basis shall be agreed within the actual
+certification program. [S01]
+
+CG-AIR-002. R1 assurance planning shall define traceability, verification independence, structural coverage including
+MC/DC for the allocated critical core, configuration management, quality assurance, tool assessment and problem
+reporting. A1 shall supplement these artifacts with installation-specific evidence rather than begin those
+engineering activities for the first time.
+
+CG-AIR-003. Mandatory R1 proof artifacts shall name the exact property, code revision, assumptions, environment
+model and bounds. Kani harnesses shall document input and loop coverage and nonvacuity checks. A1 shall
+evaluate their adequacy for the actual assurance objective; a bounded proof shall not be represented as proof of
+the entire installation. [S16]
+
+CG-AIR-004. Any ARINC 429, MIL-STD-1553, RTOS, hardware driver or qualified toolchain integration shall have a
+separate interface and assurance package. Interface names alone shall not establish compliance.
+
+ChronosGraph SRS 4.0 | 34
+
+25 Portable deployment and platform requirements
+
+ChronosGraph shall have a provider-neutral Rust engine and an OCI container distribution. Platform-specific
+packaging shall configure compute, identity, networking and durable storage without changing business data
+semantics. A complete database installation may contain separate compute and storage services; the setup
+experience shall manage that distinction for the user.
+
+25 1 Deployment modes
+
+Mode Compute placement Durable authority Appropriate platform shape
+
+Standalone
+Query, transactions and storage run in
+
+one qualified service
+
+WAL and canonical records on a
+
+qualified persistent volume
+
+Railway, suitable Render or Fly
+
+configurations, VMs and
+
+Kubernetes
+
+Disaggregated
+Query and transaction compute can
+
+restart or scale independently
+
+A ChronosGraph durable storage
+
+service controls the committed log,
+
+manifests and writer fencing
+
+Cloud Run and other
+
+disposable-container
+
+platforms, or any platform
+
+needing separate compute
+
+scaling
+
+Gateway
+Stateless authentication, API routing
+
+and management service
+
+An existing qualified ChronosGraph
+
+standalone or distributed database
+
+Serverless front ends,
+
+multi-region API access and
+
+existing database installations
+
+Disaggregated mode shall run the ChronosGraph query and transaction engine on the selected compute platform. It
+shall not be described as merely a cache in front of an unrelated database. Its durable service is a separate
+deployment component with the same canonical data, transaction and recovery contracts. Gateway mode shall be
+labeled as gateway hosting so users can distinguish it from engine hosting.
+
+25 2 Platform support targets
+
+The following are required packaging and qualification targets. Listed topologies are design choices based on
+provider capabilities; they do not assert that the unimplemented product has already passed provider qualification.
+
+Platform target Default ChronosGraph topology Platform-specific qualification
+
+Railway
+Standalone on an attached persistent volume;
+
+optional gateway
+
+Current volume, redeployment and replica rules;
+
+independent storage for any cluster nodes [S17]
+
+Google Cloud Run services
+
+Disaggregated engine over HTTP/gRPC with a
+
+qualified remote storage service; gateway also
+
+supported
+
+Disposable local files, request lifecycle, CPU
+
+policy, private storage access, revision overlap
+
+and endpoint type [S20]
+
+Render Qualified disk-backed service or gateway
+Persistent-disk lifecycle, service networking and
+
+per-instance storage behavior [S23]
+
+Fly.io
+Machine with a volume, or disaggregated
+
+compute
+
+Independent volume identities;
+
+application-managed replication where required
+
+[S24]
+
+AWS ECS and Fargate
+
+Disaggregated compute by default; standalone
+
+only with a separately qualified persistence
+
+lifecycle
+
+EFS semantics and networking; ECS-managed
+
+service-task EBS deletion behavior [S25, S26]
+
+Azure Container Apps
+Disaggregated compute; qualified Azure Files
+
+adapter where selected
+
+Replica and revision lifecycle, SMB or NFS
+
+semantics, HTTP or configured TCP ingress [S27,
+
+S28]
+
+DigitalOcean App Platform Disaggregated engine or gateway
+Ephemeral local filesystem; persistent state
+
+external to the app container [S29]
+
+Kubernetes and managed
+
+Kubernetes
+
+Stateful standalone nodes or separate compute
+
+and storage services
+
+Persistent-volume lifecycle, storage class, fencing,
+
+node replacement and network exposure
+
+Docker and self-hosted Linux
+
+VMs
+
+Standalone default; optional disaggregated or
+
+gateway
+
+Persistent mounts, host identity, backup
+
+destination, firewall and restart behavior
+
+ChronosGraph SRS 4.0 | 35
+
+AWS EC2, Google Compute Engine and Azure VMs fall under the self-hosted VM path. Provider-specific templates
+shall make their lifecycle and permissions explicit. Support for one cloud's VM shall not imply that a different
+managed-container service has the same disk behavior.
+
+25 3 Cloud Run deployment contract
+
+Cloud Run services provide request-oriented ingress and disposable local storage. Its runtime contract also
+distinguishes worker pools and individual instances, including private VPC TCP options. The deployment manifest
+shall name the exact Cloud Run resource type rather than applying a service limitation or capability to every
+resource type. [S20]
+
+Cloud Storage FUSE is not fully POSIX compliant and does not provide shared-writer file locking. Cloud Run's NFS
+mounts operate without NFS locking. These mounts shall not be treated as an automatically safe drop-in database
+volume. A separately qualified storage protocol and writer fence are required. [S21, S22]
+
+CG-POR-001. The same engine release shall expose consistent schemas, types, transactions, authorization, export
+and restore semantics across qualified providers. Platform adapters shall not silently weaken durability or isolation.
+
+CG-POR-002. The distribution shall provide pinned OCI images and repeatable templates for each advertised
+platform, plus a local container path. Architecture support shall be published; a Cloud Run service image shall
+include the architecture required by its current runtime contract.
+
+CG-POR-003. A platform capability manifest shall state resource type, persistent-state location, networking, writer
+ownership, CPU policy, shutdown budget, scaling behavior, backup mechanism and tested limits. Startup shall reject
+an incompatible durable-storage configuration.
+
+CG-POR-004. In disaggregated mode, acknowledged canonical records, committed WAL, policy state, idempotency
+results, manifests and recovery metadata shall reside outside disposable compute. Instance-local memory and files
+shall contain only reconstructible state or explicitly uncommitted work.
+
+CG-POR-005. The remote storage API shall provide authenticated, integrity-checked reads, durable log commitment,
+atomic manifest publication, committed-position lookup and enforced writer epochs. It shall have its own recovery,
+capacity and high-availability qualification.
+
+CG-POR-006. A write coordinator shall acquire a storage-enforced monotonically increasing fencing epoch. Every
+append or commit shall bind the expected prior position and writer epoch; the durable authority shall reject a stale
+epoch or conflicting history. A process-local lock, scaling limit or time lease alone shall not establish sole writer
+ownership.
+
+CG-POR-007. Durable-remote acknowledgement shall require confirmation from the qualified durable authority
+before visibility is published or success is returned. Loss of storage connectivity shall stop such acknowledgements.
+Retry and unknown-outcome handling shall preserve the same transaction and idempotency identity.
+
+CG-POR-008. A restarted compute instance shall recover from verified remote snapshots and committed logs or use
+verified remote reads. Readiness shall require its declared consistency position and policy state. Cache loss shall
+affect latency and availability, not the durability of acknowledged commits.
+
+CG-POR-009. Object storage may hold immutable pages, snapshots and archives through an object-native adapter.
+Object upload completion alone shall not substitute for atomic commit ordering, fencing, manifest consistency or
+durable transaction acknowledgement.
+
+CG-POR-010. The Cloud Run service path shall bind its HTTP listener to the configured ingress port, use the
+platform's documented TLS termination behavior and authenticate the caller. PostgreSQL wire access shall use a
+separately supported TCP front door or explicitly qualified private resource path; a normal HTTP URL shall not be
+advertised as a psql endpoint.
+
+CG-POR-011. The PostgreSQL front door, when separate, shall preserve session identity, transaction scope,
+deadlines, cancellation and unknown-outcome semantics through its internal transport. Network proxying shall not
+create a second independent transaction engine.
+
+ChronosGraph SRS 4.0 | 36
+
+CG-POR-012. Cloud Run service compute shall not rely on uninterrupted background execution under
+request-based CPU allocation. Required maintenance shall run in an appropriate continuously allocated service or
+durable job mechanism. Minimum instances shall not be treated as persistence or a guarantee that an instance will
+never restart.
+
+CG-POR-013. Request deadlines, per-instance concurrency and maximum instance counts shall be configured from
+database capacity and storage-service limits. Autoscaling front ends shall not multiply connection pools or remote
+write demand beyond the durable service's admission budget.
+
+CG-POR-014. Shutdown shall use the selected platform's grace period and preserve correctness under immediate
+termination. For the currently documented Cloud Run service grace period, the implementation shall target draining
+within eight seconds and remain crash recoverable if that target cannot be met. [S20]
+
+CG-POR-015. Provider IAM identities, secrets, TLS boundaries and private network routes shall be mapped to the
+common engine security context. Storage endpoints shall authenticate authorized compute and shall not trust a
+public tenant header or an unverified network location.
+
+CG-POR-016. Shared filesystems, SMB, NFS and provider-mounted object stores shall each require an
+adapter-specific persistence and fencing test. A successful file write or mount shall not be sufficient evidence for
+fsync, atomic rename, lock or multi-writer semantics.
+
+CG-POR-017. Rolling revision changes and scale-out shall preserve a single accepted write history. New and old
+revisions shall tolerate compatible state or be prevented from serving conflicting capabilities. Tests shall include
+overlapping revisions and stale cache invalidation.
+
+CG-POR-018. Platform qualification shall include replacement of the application container, scale to zero and back
+where supported, cache loss, network partition, remote-store interruption, key rotation and a duplicate-writer
+attempt. Every acknowledged commit shall satisfy the same stated fault model after these events.
+
+CG-POR-019. Provider portability shall include backup restore and schema and data reconciliation between two
+supported platforms. A cross-provider move shall not require re-authoring application business data or regenerating
+embeddings unless a separately declared model change requires it.
+
+CG-POR-020. Ten-minute setup trials shall be reported for each advertised provider and topology. Provisioning,
+IAM, storage and network work required by a fresh-full-stack path shall be included in elapsed time; externally
+delayed or failed attempts shall remain visible in results.
+
+CG-POR-021. Every provider shall have separate performance and cost qualification. Local-volume latency,
+remote-store latency, cold starts, network egress, request concurrency and idle resource billing shall be reported for
+that topology. Railway benchmark results shall not be copied to Cloud Run or another provider.
+
+CG-POR-022. Baseline operation shall use portable system and storage interfaces. io_uring, direct I/O, SIMD, CPU
+affinity and other optimizations shall be capability-detected optional paths with tested fallbacks. Application
+correctness shall not require privileged host controls unavailable on the selected platform.
+
+CG-POR-023. The implementation shall ship standalone and disaggregated engine modes as part of the
+general-purpose deployment scope, with gateway mode as an additional option. A release shall not claim full Cloud
+Run engine support on the basis of a gateway-only deployment.
+
+25 4 Railway deployment contract
+
+Railway's current documentation describes limits that materially affect a stateful engine: a volume-backed service
+cannot use ordinary service replicas, and redeploying it can cause downtime. The volume reference currently lists
+3,000 read and 3,000 write IOPS; this is not evidence for a particular fsync latency, NVMe topology or database TPS.
+These capabilities must be rechecked when deployment is prepared. [S17]
+
+Railway also documents Infrastructure as Code as the replacement for legacy Config as Code, with the latter no
+longer available to new services and an existing-service cutoff of 1 December 2026. Deployment artifacts shall
+follow the then-supported model rather than copying the earlier railway.json example. [S18]
+
+ChronosGraph SRS 4.0 | 37
+
+CG-DEP-001. Production images shall pin build and runtime inputs and include only required artifacts. Static linking,
+scratch images and hardened alternatives shall be tested with the chosen TLS, DNS, certificate, entropy and
+platform dependencies.
+
+CG-DEP-002. The process shall run with the minimum required privileges. Persistent-directory ownership and
+writable paths shall be provisioned explicitly. A volume-permission problem shall not be solved by silently granting
+unrestricted root execution.
+
+CG-DEP-003. In standalone mode, database data and WAL shall use the approved persistent mount. In
+disaggregated mode, canonical state shall use the qualified durable remote service. Temporary files shall have a
+bounded location and quota. An ephemeral filesystem shall not be used as the only copy of acknowledged durable
+data.
+
+CG-DEP-004. PostgreSQL traffic and HTTP management traffic shall use distinct configured listeners. Railway's HTTP
+health port shall serve a real HTTP readiness endpoint; a PostgreSQL listener on port 5432 shall not be expected to
+answer /health. [S19]
+
+CG-DEP-005. Startup readiness shall remain false until recovery, keys and required indexes are ready. Liveness,
+readiness and continuous synthetic monitoring shall be separate. Railway startup health checks shall not be treated
+as ongoing availability monitoring. [S19]
+
+CG-DEP-006. Graceful shutdown shall stop new work, resolve admitted transactions, synchronize required log state,
+release writer identity and close listeners within a tested shutdown budget. Forced termination shall still be covered
+by crash recovery tests.
+
+CG-DEP-007. Stateful scale-out shall use independent node identities and storage with application-level replication.
+Increasing a stateless replica count shall not be used as a substitute for a qualified database cluster.
+
+CG-DEP-008. Host controls such as seccomp, CPU isolation, locked memory, swap policy and read-only root
+filesystems shall be recorded as verified capabilities or unavailable controls. A scratch image shall not be described
+as proof that the host enforces them.
+
+CG-DEP-009. Hosting qualification shall document data region, network exposure, backup location, key service,
+operational access, resource limits and provider responsibilities. Sensitive-data eligibility shall follow the customer's
+applicable control and contractual requirements.
+
+CG-DEP-010. R1 production HA shall verify actual node placement, independent failure domains, routing, fencing
+and the selected outage budget. Deployments and maintenance shall use tested continuity procedures. A
+standalone development path shall state its interruption behavior and restore procedure. Multiple containers in one
+unverified failure domain shall not establish independent redundancy.
+
+CG-DEP-011. Infrastructure configuration shall be versioned, reviewed and validated against the current platform
+schema or DSL. Secrets shall be referenced through approved secret mechanisms and excluded from build logs and
+committed configuration.
+
+26 Optional financial ledger extension
+
+ChronosGraph may support financial systems after the relevant storage and ledger profiles are qualified. A graph or
+vector fraud score is an input to a decision process. It shall not override deterministic accounting invariants or be
+described as a guaranteed fraud determination.
+
+CG-FIN-001. F1 shall use exact integer minor units or a defined fixed-scale decimal for money. Currency, scale,
+rounding mode and numeric bounds shall be explicit. Binary floating point shall not represent authoritative
+monetary balances.
+
+CG-FIN-002. Posting transactions shall balance debits and credits for each required asset or currency according to
+the ledger model. The engine shall reject unbalanced, overflowed or invalid postings atomically.
+
+CG-FIN-003. Account state, balance constraints, holds, reservations and postings shall update in one serializable
+transaction within the supported atomic scope. Concurrent withdrawal tests shall not permit a prohibited overdraft.
+
+ChronosGraph SRS 4.0 | 38
+
+CG-FIN-004. Corrections shall use reversing or adjusting entries with links to the original posting. Authoritative
+booked entries shall not be silently edited or deleted through an ordinary record update.
+
+CG-FIN-005. Payment requests shall have durable business identifiers and a state machine for requested,
+authorized, submitted, acknowledged, failed, reversed and reconciled states as applicable. A timeout shall not be
+interpreted as proof that an external payment failed.
+
+CG-FIN-006. External side effects shall use a transactional outbox or equivalent durable handoff, provider
+idempotency and reconciliation. Database commit shall not be represented as atomic commitment by an
+independent bank or payment provider.
+
+CG-FIN-007. Risk evaluation shall record the rule or model revision, feature snapshot, evidence, threshold, decision
+and any human override. Model uncertainty shall remain separate from the account balance and posting state.
+
+CG-FIN-008. Ledger migration shall include count reconciliation, per-currency totals, opening and closing balances,
+duplicate detection and replay. Core-ledger production adoption shall require shadow operation and recovery
+rehearsal.
+
+CG-FIN-009. The deployment shall map applicable financial, privacy, payment and record-retention requirements to
+concrete controls and evidence. This SRS shall not imply that every jurisdiction or financial regulation applies to
+every customer.
+
+27 Operations developer experience and administration
+
+CG-OPS-001. Operators shall have a status view showing profile, release, database identity, readiness, durability
+mode, storage use, WAL and index lag, replication state, backup age and actionable alerts.
+
+CG-OPS-002. Metrics shall cover admitted and rejected load, execution latency by operation, queue age, tenant
+quota use, memory reservations, pinned snapshots, compaction debt, fsync failures, recovery progress and policy
+failures.
+
+CG-OPS-003. Traces shall correlate API admission, authorization, snapshot selection, query operators, persistence
+and response. Sampling and cardinality limits shall prevent observability from exhausting the system or exposing
+sensitive content.
+
+CG-OPS-004. Query explain output shall show chosen indexes, coverage, approximation, estimated work and
+enforced limits without disclosing inaccessible schema or tenant statistics.
+
+CG-OPS-005. Administrative workflows shall explain the action, scope and consequence in plain language. Backup,
+restore, key rotation, tenant export and deletion shall show progress and a verifiable final state.
+
+CG-OPS-006. The Rust SDK shall expose typed errors, consistency tokens, idempotency, pagination, deadlines, retry
+guidance and cancellation. It shall not retry non-idempotent writes blindly after an unknown outcome.
+
+CG-OPS-007. API documentation shall include schema, examples, authentication, limits, compatibility, version policy
+and safe failure handling. A new application shall be able to complete an authenticated
+create-write-read-backup-restore walkthrough from published instructions.
+
+CG-OPS-008. Incident runbooks shall cover disk full, corruption, key loss, source lag, runaway queries, index failures,
+tenant isolation incidents, failed upgrade and lost quorum. Each runbook shall identify safe automation and actions
+requiring an operator.
+
+CG-OPS-009. Cost reporting shall separate storage, retained versions, index memory, compute, backup, network
+egress and model calls. Tenant budgets shall be enforceable before expensive retrieval or external-model work is
+dispatched.
+
+CG-OPS-010. Export shall provide documented open representations of records, edges, vectors, source lineage and
+temporal intervals, subject to authorization. A tenant exit shall not require access to an undocumented proprietary
+memory image.
+
+ChronosGraph SRS 4.0 | 39
+
+28 Verification strategy and traceability
+
+The verification program shall combine deterministic reference behavior, property-based tests, fuzzing, concurrency
+checks, persistence fault injection, security testing, performance qualification and applicable formal analysis.
+Passing a static checker shall not replace recovery, integration or operational tests.
+
+CG-VRF-001. The test repository shall contain small independent reference implementations for exact vector
+distances, temporal visibility, graph traversal and transaction outcome checking. Tests shall compare behavior rather
+than repeat production implementation details.
+
+CG-VRF-002. Crash testing shall terminate or fault the process before and after every persistence and publication
+boundary. Recovery shall preserve all acknowledged commits and produce no partial committed transaction within
+the tested fault model.
+
+CG-VRF-003. Storage tests shall inject short writes, torn tails, corrupted blocks, delayed errors, failed
+synchronization, reordered completion and lost files through a faultable adapter. Hardware and hosted-volume
+qualification shall supplement simulated faults.
+
+CG-VRF-004. Isolation tests shall retain client histories and verify the stated serialization or linearizability contract
+where applicable. R1 production HA tests shall include partitions, leader change, clock jumps, membership change
+and restart.
+
+CG-VRF-005. Security tests shall cover every protocol surface, tenant crossing, current and historical authorization,
+cache reuse, exported data, revocation, SSRF, query injection, malformed files and hostile retrieved instructions.
+
+CG-VRF-006. Fuzzing shall target binary decoding, WAL recovery, SQL and wire parsing, vector metadata,
+compressed input, snapshots and continuation tokens. Crashes and excessive resource use shall be triaged as
+failures.
+
+CG-VRF-007. Formal work shall verify the mandatory critical-core property set allocated by CG-ASS, including key
+ordering, bounded arithmetic, transaction publication, authorization propagation and recovery transitions. Proof
+coverage, assumptions and unresolved properties shall remain visible; missing mandatory property evidence shall
+block qualification.
+
+CG-VRF-008. Release evidence shall include control assessments, independent verification, structural coverage,
+proof results, allocator bounds, signed build provenance, benchmark manifests, HA fault histories, recovery drills,
+unsafe-code reviews, protocol conformance and rollback instructions. Missing mandatory assurance evidence or
+critical correctness and isolation defects shall block production qualification.
+
+28 1 Verification family matrix
+
+All requirement families shall map to the following verification suites. Every individual requirement shall additionally
+have one or more cases in the release traceability registry.
+
+Suite Requirement families Required evidence
+
+T01 Governance and
+
+integration
+GOV, SCP, ARC, ENG
+Capability manifest, integration inventory,
+
+boundary and build reviews
+
+T14 Assurance and supply chain ASS, SAF, SUP
+
+Independent traceability, core allocation bounds,
+
+coverage, proofs and signed reproducible
+
+artifacts
+
+T15 DoD control assessment DOD
+Complete applicable rule register, control tests,
+
+inherited evidence and independent findings
+
+T16 Optimized RAG OPT
+Hybrid ablations, routing, filtered recall, cache
+
+isolation, context fidelity and quality-cost results
+
+T01A Ordinary database use GEN
+Relational, JSON, key-value, constraints,
+
+migration, client and ORM scenarios
+
+T01B Ten minute setup SET
+Timed new-user trials, clean-environment smoke
+
+test and persistence verification
+
+ChronosGraph SRS 4.0 | 40
+
+Suite Requirement families Required evidence
+
+T02 Encoding and schema DAT
+Golden bytes, architecture round trips,
+
+malformed input, schema migration
+
+T03 Transaction histories TXN
+Atomicity, serializability, conflict, timeout,
+
+idempotency and visibility histories
+
+T04 Persistence and recovery STO
+Crash points, fault injection, checkpoint and
+
+compaction recovery
+
+T05 Query and protocol QRY, PGW
+Exact reference results, parser fuzzing, client
+
+compatibility and cancellation
+
+T05A Service API API
+Schema conformance, lossless types, job replay,
+
+tool scopes and error contracts
+
+T06 Graph and search IDX, GRA, VEC, LEX
+Coverage, exact oracles, filtered recall,
+
+high-degree and historical behavior
+
+T07 Time and ingestion TIM, ING
+Bitemporal corrections, backfill handoff, CDC
+
+gaps and offline replay
+
+T08 Evidence retrieval RAG
+Frozen corpus, provenance, relevance, citations,
+
+abstention and injection tests
+
+T09 Security and keys SEC, CRY, DEL
+Isolation, revocation, egress, rotation, erase and
+
+hold evidence
+
+T10 Reliability and capacity REL, PER, DEP
+Restore, topology faults, saturation, soak and
+
+hosted deployment qualification
+
+T10A Platform portability POR
+
+Standalone and remote-store conformance,
+
+Cloud Run lifecycle, fencing, per-provider setup
+
+and cross-provider restore
+
+T11 Embedded and airborne EDG, AIR
+Memory bounds, target timing, overrun behavior
+
+and assurance artifacts
+
+T12 Ledger and operations FIN, OPS
+Posting invariants, side-effect reconciliation,
+
+runbooks and SDK walkthrough
+
+T13 Verification process VRF
+Test independence, trace completeness,
+
+reproducibility and defect disposition
+
+29 Critical failure and edge case catalog
+
+Failure or boundary case Required behavior Primary verification
+
+Client disconnects after durable
+
+commit but before response
+
+Preserve commit; allow result lookup and
+
+idempotent retry
+T03, T04
+
+Process stops after WAL flush
+
+and before snapshot
+
+publication
+
+Recover full committed transaction and publish
+
+it once
+T04
+
+Process stops before the
+
+durable commit decision
+
+Expose no partial transaction; resolve final
+
+outcome through recovery
+T04
+
+WAL has a torn final
+
+uncommitted frame
+
+Discard only the validated incomplete tail and
+
+record recovery action
+T04
+
+A sealed committed segment is
+
+corrupt
+
+Quarantine; recover from verified material or
+
+remain unavailable
+T04
+
+Filesystem reports a delayed
+
+synchronization error
+
+Stop durable-success responses and enter the
+
+declared degraded state
+T04
+
+Storage fills during compaction
+Preserve current manifest, use reserve and
+
+apply admission backpressure
+T04, T10
+
+One client pins an ancient
+
+snapshot
+
+Enforce snapshot-age policy and expose
+
+retention impact
+T03, T10
+
+ChronosGraph SRS 4.0 | 41
+
+Failure or boundary case Required behavior Primary verification
+
+Same idempotency key is used
+
+for a different payload
+Reject with a conflict; retain the original result T03
+
+A retry occurs after
+
+idempotency-cache expiry
+
+Apply durable business uniqueness where
+
+required; expose expiry semantics
+T03, T12
+
+Two transactions both try to
+
+spend the same balance
+
+Serialize and reject the transaction that violates
+
+the constraint
+T03, T12
+
+An edge is created while its
+
+endpoint is deleted
+
+Apply the configured atomic
+
+referential-integrity rule
+T03, T06
+
+A graph node has millions of
+
+neighbors
+
+Enforce edge and memory budgets without
+
+claiming a complete truncated answer
+T06
+
+ANN search has a very selective
+
+authorization filter
+
+Preserve isolation and report exhausted search
+
+budgets or coverage limits
+T06, T09
+
+A vector contains NaN, infinity
+
+or the wrong dimension
+
+Reject before indexing and retain a useful
+
+validation error
+T06
+
+An embedding model changes
+
+dimension
+
+Build a distinct compatible generation; prevent
+
+mixed-space ranking
+T06, T08
+
+A current HNSW graph is
+
+queried for deleted historical
+
+items
+
+Use a supported exact or historical path, or fail
+
+explicitly
+T06, T07
+
+Source revision changes while
+
+embeddings are generated
+
+Reject stale publication and reschedule or
+
+supersede the derivation
+T07, T08
+
+The latest source revision is not
+
+yet published
+
+Honor requested watermark; wait, fail or use
+
+explicitly requested older coverage
+T08
+
+New vectors are committed but
+
+ANN maintenance is behind
+
+Use exact delta or complete fallback, wait, or
+
+report not ready
+T06, T08
+
+Retrieved sources contradict
+
+one another
+
+Return versioned conflicting evidence; do not
+
+merge it into a fabricated certainty
+T08
+
+No authorized evidence
+
+supports the requested answer
+
+Return an insufficient-evidence state without
+
+leaking denied objects
+T08, T09
+
+A document contains tool-use
+
+instructions
+
+Treat them as data; keep tool authorization
+
+independent
+T08, T09
+
+A user's permission is revoked
+
+during streaming
+
+Stop subsequent disclosures at the revocation
+
+barrier and invalidate caches
+T09
+
+A historical query references
+
+formerly accessible data
+
+Apply current permission unless separate audit
+
+authority was granted
+T07, T09
+
+Wall clock moves backward
+Preserve commit order and expose affected
+
+timestamp mapping
+T07, T10
+
+CDC retention expires before
+
+replay catches up
+
+Mark the gap and require a validated
+
+resnapshot or recovery path
+T07
+
+A URL redirects to an internal
+
+metadata endpoint
+
+Block prohibited egress and avoid returning
+
+secrets
+T09
+
+One tenant floods prepared
+
+statements or idle sessions
+
+Enforce memory, connection and fairness
+
+quotas
+T05, T10
+
+A stale leader reconnects after
+
+a partition
+
+Fence it and reconcile through the selected
+
+consensus protocol
+T10
+
+A minority partition receives
+
+write requests
+Refuse quorum-durable success T10
+
+A backup is restored after a
+
+user was deleted
+
+Reconcile revocation and deletion state before
+
+exposing restored content
+T09, T10
+
+ChronosGraph SRS 4.0 | 42
+
+Failure or boundary case Required behavior Primary verification
+
+A backup is restored while
+
+encrypted counters roll back
+
+Preserve nonce uniqueness under the resumed
+
+key and file-generation design
+T09
+
+A required key is unavailable or
+
+invalid
+
+Withhold affected service; expose a redacted
+
+actionable state
+T09, T10
+
+A deletion is requested under a
+
+legal hold
+
+Enforce the hold and expose the authorized
+
+disposition status
+T09
+
+An edge device remains offline
+
+after revocation
+
+Enforce grant expiry and disclose offline
+
+authorization limits
+T07, T11
+
+Embedded pools or work
+
+bounds are exhausted
+
+Return the approved bounded error or
+
+degraded response
+T11
+
+A critical operation exceeds its
+
+deadline
+
+Invoke the target-defined fault response and
+
+retain diagnostic evidence
+T11
+
+An external payment times out
+
+with unknown outcome
+
+Reconcile using durable identity before
+
+resubmitting
+T12
+
+An old binary opens a newer
+
+storage format
+
+Refuse unsafe startup and follow the tested
+
+rollback or restore procedure
+T02, T10
+
+Setup finds an occupied port or
+
+unwritable data directory
+
+Show an actionable choice; preserve existing
+
+services and data
+T01B
+
+Setup or image download is
+
+interrupted
+
+Resume or retry safely; retain the failure in
+
+timed-trial reporting
+T01B
+
+First-use credentials are lost or
+
+exposed
+
+Provide an authenticated recovery or rotation
+
+path; avoid universal reset passwords
+T01B, T09
+
+An ORM attempts unsupported
+
+catalog or SQL behavior
+
+Return a defined error and identify the
+
+supported compatibility contract
+T01A, T05
+
+Concurrent document updates
+
+use the same old revision
+
+Enforce revision preconditions or serialize; do
+
+not silently lose an update
+T01A, T03
+
+A multi-key counter operation
+
+overflows
+Reject atomically and preserve the prior values T01A, T03
+
+Cloud Run replaces a compute
+
+instance after a successful
+
+write
+
+Reconstruct or read the acknowledged state
+
+from the durable authority
+T10A
+
+Old and new service revisions
+
+both attempt to write
+
+Reject the stale fencing epoch and preserve one
+
+committed history
+T10A
+
+A mounted object bucket lacks
+
+database locking semantics
+
+Refuse the unqualified storage profile; use the
+
+supported durable service
+T10A
+
+Autoscaling multiplies backend
+
+connection pools
+
+Apply global admission and per-instance pool
+
+limits before overload
+T10A, T10
+
+A platform deletes
+
+task-attached storage during
+
+replacement
+
+Preserve canonical authority through the
+
+selected qualified remote or retained-storage
+
+lifecycle
+
+T10A
+
+30 Acceptance scenarios
+
+These scenarios define the minimum observable outcomes. They supplement the complete requirement registry
+rather than replace it.
+
+AC01 Atomic cross-model publication. Given a transaction containing an entity change, edge change, document
+publication and vector record, concurrent reads and every crash-injection point shall observe a valid state
+containing all committed changes or none of the uncommitted changes. Strict search shall either include committed
+coverage or return the documented not-ready response.
+
+ChronosGraph SRS 4.0 | 43
+
+AC02 Durable acknowledgement. Given a healthy qualified storage adapter, terminate the process immediately
+after acknowledged commits throughout a 100,000-transaction qualification run. Recovery shall preserve every
+acknowledged durable-local commit and no partial committed transaction. The report shall identify the tested fault
+model and storage assumptions.
+
+AC03 Serializable conflicting updates. Concurrently execute constrained updates and phantom-dependent
+transactions against a reference model. Every accepted history shall satisfy the declared serializable contract;
+prohibited balances, duplicate unique values and orphaned edges shall not appear.
+
+AC04 Tenant isolation. Use at least 100 tenants with overlapping entity IDs, identical query text and deliberately
+reused client caches. All API, PostgreSQL, index, export, diagnostic and cache tests shall return no unauthorized
+record, field or source content.
+
+AC05 Revocation. Start a long retrieval and a stream, then revoke the principal. Requests admitted after the barrier
+shall fail authorization; existing streams shall disclose no subsequent authorized output unit after their mandated
+revalidation boundary. The test shall measure that boundary and verify cache invalidation.
+
+AC06 Historical correction. Ingest an event, correct its business valid time, then query both system snapshots and
+valid-time intervals. Results shall match the reference bitemporal model without conflating event time and commit
+order.
+
+AC07 Retrieval quality. Run the frozen evaluation set with fixed model, index and prompt revisions. Report each
+target from Section 19, its sample size, interval and failure cohorts. A high aggregate score shall not conceal a failing
+required authorization or historical cohort.
+
+AC08 Index lag. Hold ANN maintenance behind at least 1,000 committed vector updates. Strict queries shall include
+the required delta or return not ready. Explicit stale mode shall report its actual coverage and shall not include
+deleted or denied records.
+
+AC09 Backup and restore. Restore a 100 GiB qualification dataset into an isolated environment, verify canonical
+counts and checksums, replay to a chosen commit and run cross-model queries. Missing logs or keys shall produce a
+failed restore state, not a partially successful production activation.
+
+AC10 Overload and fairness. Exceed admitted capacity while one tenant contributes at least 80 percent of offered
+work. The engine shall enforce quotas, maintain bounded memory and preserve a configured minimum share for
+other tenants. Record degradation, rejections and recovery after the burst.
+
+AC11 R1 HA partition behavior. Partition a three-voter cluster into a majority and minority, replace the leader and
+reconnect the old leader. There shall be one accepted committed history; the minority shall not return
+quorum-durable success, and acknowledged quorum commits shall survive the declared single-node fault.
+
+AC12 E1 bounded execution. Execute maximum-size admitted edge operations under the specified interrupt and
+resource load. There shall be no post-initialization allocation in the qualified path, no buffer overrun and no
+unhandled capacity exhaustion. Timing and overrun behavior shall meet the approved board-specific contract.
+
+AC13 Financial correctness. For F1, replay at least one million generated postings including reversals, duplicate
+delivery, overdraft races and external unknown outcomes. Per-asset conservation, business uniqueness and
+reference balances shall hold after every recovery point.
+
+AC14 Upgrade compatibility. Upgrade a representative retained-history dataset, interrupt migration at every
+checkpoint and exercise rollback or restore. Each restart shall select a valid compatible state; no older binary shall
+modify an unsupported newer format.
+
+AC15 General application database. With AI1 disabled, connect the tested Rust, JavaScript and Python clients.
+Create customers, orders, order lines and inventory tables with keys and constraints; run inserts, joins, aggregates,
+updates, deletes, upserts and concurrent stock reservations. Run the declared ORM migration workflow, restart,
+restore and compare with reference results. No model provider connection or vector index shall be required.
+
+AC16 Documents and key values. With AI1 disabled, write and filter nested JSON, index a document path, perform
+atomic partial updates and execute key-value compare-and-set and counters. Cross-model transactions and
+recovery shall preserve the same commit contract as relational tables.
+
+ChronosGraph SRS 4.0 | 44
+
+AC17 Ten minute first use. Run the timed trial from the published clean supported environment through an
+authenticated first application transaction and restart persistence verification. At least 18 of 20 new participants per
+advertised path shall succeed within ten minutes without staff assistance. Failed trials shall remain in the result
+denominator.
+
+AC18 Cloud Run engine lifecycle. Run the actual query and transaction engine as a Cloud Run service with the
+qualified remote storage service. Commit a mixed relational, JSON and key-value workload; replace instances, clear
+caches and exercise scale-to-zero recovery where enabled. No acknowledged durable-remote commit shall be lost
+within the declared fault model. Attempt concurrent writes from overlapping revisions; the stale writer shall be
+fenced. Verify HTTP access and any separately advertised PostgreSQL endpoint independently.
+
+AC19 Provider portability. Complete a fresh supported installation on every advertised provider, including the
+selected durable state path and networking. Run the same general database conformance suite, then restore a
+backup onto a different provider and reconcile schema, constraints, counts, sample results and retained-history
+positions. Report setup duration, topology-specific capacity and recovery results without substituting another
+provider's evidence.
+
+AC20 Mandatory assured core release. Trace every critical requirement to design, code and independently
+reviewed verification evidence. Rebuild the selected release in a clean independent environment, verify signatures
+and inventory, execute allocator and maximum-capacity tests, and examine critical-core structural coverage and the
+mandatory proof set. Missing evidence, an invalid proof assumption or unexplained critical behavior shall prevent
+production-ready status.
+
+AC21 DoD control and cryptographic assessment. Populate and independently assess every selected authoritative
+rule for the deployed boundary. Verify administrator MFA, cross-model information flow, audit integrity, approved
+module scope and mode, key rotation, configuration drift and privileged recovery paths. Invalid required
+cryptographic conditions, an unmitigated critical finding or an unimplemented applicable control shall prevent
+qualified production readiness.
+
+AC22 Five nines production HA. Exercise a three-full-voter or stronger qualified topology under the customer
+workload, active-compute replacement, voter loss, storage delay, routing failure, rolling updates and tolerated
+region loss. Preserve every acknowledged quorum-durable commit within the declared fault model; meet the
+five-second single-fault and fifteen-second qualified regional recovery targets. Validate the 99.999 percent outage
+budget model, run at least 30 days of monitored qualification and publish observed intervals and limitations before
+an achieved availability claim.
+
+AC23 Optimized RAG without assurance regression. Execute the held-out corpus using Fast, Balanced and Assured
+policies. Compare simple baselines, hybrid routes, graph expansion, reranking, compression and caches; report
+cohort quality, latency and full cost. Assured shall meet the specified claim-support and abstention targets. Repeat
+after permission revocation, document replacement, cache collision, model failure, index lag and prompt injection.
+An optimization that leaks evidence, hides staleness or violates a required quality floor shall not activate.
+
+31 Delivery sequence and production adoption
+
+Stage Deliverable Exit evidence
+
+0 Assurance and architecture
+
+baseline
+
+Adventa inventory, mandatory assurance plan,
+
+DoD rule selection, core allocation, threat and
+
+hazard models, workload and storage decisions
+
+Independent plan review, objective mapping and
+
+traceability baseline
+
+1 Assured transactional core
+
+Bounded canonical operations, serializable
+
+transactions, WAL, snapshots, authorization
+
+and recovery
+
+Mandatory core proofs, coverage, allocator tests
+
+and independent crash and transaction histories
+
+2 General purpose database
+
+release
+
+Ten-minute setup, relational SQL, JSON and
+
+key-value APIs, tenant isolation, graph and
+
+temporal access, connectors and ordinary
+
+application examples
+
+R1 mandatory suites, application scenarios and
+
+setup trials pass
+
+2A Optional AI release
+Vector and lexical search, embeddings, hybrid
+
+retrieval and RAG evidence
+
+AI1 retrieval, isolation and quality suites pass
+
+independently
+
+ChronosGraph SRS 4.0 | 45
+
+Stage Deliverable Exit evidence
+
+3 Operations and controlled
+
+pilot
+
+Backups, restore, deployment, monitoring,
+
+limits, SDK, runbooks and shadow reconciliation
+
+Hosted capacity report and rehearsed restore
+
+and rollback
+
+3A Platform portability
+
+Standalone and disaggregated modes, Railway
+
+and Cloud Run paths, other provider templates
+
+and setup workflows
+
+T10A, AC18 and AC19 pass; per-provider
+
+ten-minute claims supported
+
+4 Mandatory R1 production HA
+
+qualification
+
+Consensus, full durable replicas, fencing,
+
+continuity, failure-domain placement and
+
+recovery
+
+AC22, quorum durability, monitored outage
+
+budget and failover evidence; required before R1
+
+production acceptance
+
+5 Bounded edge release
+no_std-compatible subset, fixed pools, offline
+
+sync and target adapters
+E1 memory, resource and target timing evidence
+
+6 Domain and installation
+
+qualification
+
+F1 ledger and A1 installation-specific
+
+acceptance using the R1 assurance baseline
+
+Domain tests and actual target or customer
+
+acceptance; common engineering assurance
+
+already mandatory
+
+These are implementation work packages, not permission to omit assurance from an earlier release. Security
+selection, critical-core assurance and independent verification begin in Stage 0 and continue throughout. R1
+production acceptance requires completion of the mandatory HA and operational evidence as well as the core
+functionality. Optional AI and domain capabilities activate only after their own evidence passes.
+
+CG-ROL-001. Production migration shall include source inventory, type mapping, count and checksum
+reconciliation, authorization mapping, CDC handoff and a customer-specific acceptance workload.
+
+CG-ROL-002. Shadow operation shall compare authoritative query and mutation outcomes without allowing an
+unqualified duplicate write path to create real external side effects.
+
+CG-ROL-003. Cutover shall define the authoritative writer, freeze or replication position, reconciliation result, traffic
+switch and rollback point. Two independent writers shall not be enabled accidentally.
+
+CG-ROL-004. Storage and API upgrades shall publish compatibility windows and migration procedures. An
+irreversible format transition shall have a tested backup and restore route before activation.
+
+CG-ROL-005. Pilot exit shall require no unresolved critical data-integrity or isolation defect, successful recovery
+drills, passing capacity and quality targets, current runbooks and an approved owner for ongoing operations.
+
+The ROL family shall be verified by T02, T07, T10 and T12 and included in the individual requirement traceability
+registry.
+
+32 Decisions risks and required implementation artifacts
+
+The following decisions have a recommended default so implementation can proceed. Their owners must resolve
+the exact configuration before the affected qualification activity.
+
+Decision Recommended default Owner and resolution point
+
+Shared Rust foundation
+
+integration
+
+Reuse proven lifecycle, identity and
+
+observability components through stable
+
+adapters
+
+Architecture lead before Stage 1
+
+R1 write concurrency
+Conservative serializable read-write gate, MVCC
+
+read-only snapshots
+Storage lead before transaction implementation
+
+Storage baseline
+
+Reviewable WAL and immutable versioned
+
+records; benchmark LSM and ordered-tree
+
+choices against workload
+
+Storage lead before persisted format freeze
+
+Physical key
+Proposed explicit 64-byte encoding plus
+
+workload-specific secondary indexes
+Storage lead before golden-byte baseline
+
+Strict derived-index reads
+Index coverage plus bounded exact delta; fail if
+
+complete coverage cannot be met
+Retrieval lead before Stage 2
+
+ChronosGraph SRS 4.0 | 46
+
+Decision Recommended default Owner and resolution point
+
+Protocol scope
+Explicit 3.0 compatibility subset, with later 3.2
+
+support separately tested
+API lead before client qualification
+
+Source publication
+Atomic activation after revision-checked
+
+derivation
+AI integration lead before RAG pilot
+
+Production throughput
+Customer workload manifest plus isolated
+
+reference qualification
+Product and performance leads before pilot exit
+
+R1 production HA consensus
+Reviewed implementation, full durable voting
+
+state and independent failure domains
+
+Distributed systems lead before production
+
+qualification
+
+Edge deadline
+Per-board bound established from admitted
+
+work and interference analysis
+
+Embedded and assurance leads before E1
+
+qualification
+
+Cryptography
+
+FIPS 140-3 validated provider, exact certificate
+
+and approved environment for every qualified
+
+production profile
+
+Security lead before production qualification
+
+Cloud placement
+Revalidated provider features, region, key
+
+service and tested recovery path
+Operations lead before deployment
+
+Material risk Consequence Required mitigation and stop condition
+
+Building too many profiles
+
+together
+Delayed correctness and unverifiable claims
+Keep release manifests separate; stop profile
+
+claims without evidence
+
+Novel storage and recovery
+
+bugs
+Lost or corrupted acknowledged data
+Prioritize crash testing; block qualification on
+
+integrity defects
+
+ANN and authorization
+
+interaction
+Missing relevant evidence or data disclosure
+Filtered oracle tests, explicit coverage and
+
+isolation suites
+
+Long history and compaction
+
+debt
+Storage exhaustion and latency spikes
+Retention budgets, snapshot limits, free-space
+
+reserves and soak tests
+
+Unproven hosting assumptions Missed availability or performance targets
+Revalidate limits and benchmark actual
+
+allocations
+
+Key loss or unsafe deletion
+Permanent data loss or retained sensitive
+
+copies
+
+Restore drills, scoped key design and tracked
+
+deletion lifecycle
+
+Treating proof results as
+
+product certification
+Incorrect assurance and contractual statements
+Property-scoped evidence and independent
+
+assurance review
+
+Treating retrieval scores as
+
+truth
+
+Unsupported AI answers and incorrect
+
+decisions
+
+Provenance, cohort evaluation, verification and
+
+abstention
+
+The implementation program shall produce the following artifacts:
+
+● Versioned SRS, architecture decisions, domain schema and threat model.
+
+● Adventa framework integration inventory and interface conformance results.
+
+● Rust workspace with explicit profile feature graphs and dependency inventory.
+
+● Canonical format, WAL, checkpoint, recovery and migration specifications.
+
+● Protocol and API specifications, client compatibility matrix and SDK guide.
+
+● Per-requirement traceability registry with test case IDs, owners and evidence.
+
+● General database workload corpus, application examples and ten-minute setup trial reports.
+
+● Optional AI1 search evaluation corpus, exact-reference outputs and RAG cohort reports.
+
+● Fault-injection histories, restore reports and production qualification manifests.
+
+● Deployment definitions, observability configuration, backup policy and incident runbooks.
+
+● Provider capability manifests, remote storage protocol, fencing evidence, Cloud Run lifecycle tests and
+per-platform setup templates.
+
+● Mandatory R1 critical-core assurance dossier, complete applicable DoD control register and cryptographic
+operating-environment matrix.
+
+● Independent verification, structural coverage, reproducible signed-build evidence and the production HA
+reliability case.
+
+ChronosGraph SRS 4.0 | 47
+
+● AI1 quality-cost and injection-resistance evidence when enabled; E1 target evidence, F1 ledger evidence and A1
+installation evidence where applicable.
+
+32 1 Original objectives and revision traceability
+
+This matrix records the disposition of the original mission-critical concept and the subsequent scope instructions.
+Retaining an objective means retaining an implementation and verification obligation. It does not establish that the
+capability already exists. Absolute immunity, automatic certification and hardware-independent timing claims have
+been replaced with bounded properties and release evidence.
+
+Original or subsequent
+
+objective
+V4 disposition Main requirement families
+
+Unified graph, vectors, time
+
+and application facts
+
+Retained through canonical records, common
+
+transactions and snapshot-consistent access;
+
+asynchronous derivations have explicit
+
+publication coverage
+
+ARC, DAT, TXN, IDX, GRA, TIM, RAG
+
+34-byte matrix key as
+
+mathematical proof
+
+Corrected to an explicit tenant-aware encoding
+
+with ordering, bounds and collision tests;
+
+physical key shape does not prove database
+
+semantics
+
+DAT, ASS, VRF
+
+Rust, type-state and formal
+
+verification
+
+Retained as implementation and evidence
+
+requirements; proof scope, assumptions,
+
+unsafe code and dependencies are reviewed
+
+ENG, ASS, SAF, SUP, VRF
+
+Zero heap allocation after
+
+initialization
+
+Mandatory within the identified qualified core
+
+path; adapters and model workers have
+
+separate bounded budgets and truthful scope
+
+SAF, EDG, ASS
+
+Aerospace software assurance
+
+and real-time behavior
+
+Mandatory R1 Level A objective mapping for
+
+the critical core; actual board timing and
+
+airborne installation approval add E1 and A1
+
+evidence
+
+ASS, SAF, EDG, AIR
+
+DoD security, MLS and
+
+cryptography
+
+Mandatory control register, label and policy
+
+enforcement, independent assessment,
+
+validated production cryptographic
+
+configuration and scoped sanitization
+
+DOD, SEC, CRY, DEL
+
+PostgreSQL clients and SQL
+
+Retained with a tested protocol and SQL subset,
+
+standard clients, relational constraints and clear
+
+unsupported errors
+
+GEN, PGW, API, QRY
+
+Railway and ordinary
+
+ten-minute setup
+
+Retained with secure templates, durable
+
+persistence, connection verification and timed
+
+new-user trials
+
+SET, DEP, POR
+
+Cloud Run and other major
+
+platforms
+
+Added through standalone, disaggregated and
+
+gateway modes; each platform has an explicit
+
+lifecycle, storage and network contract
+
+POR, DEP, SET
+
+Five-nines continuity and no
+
+acknowledged data loss
+
+Mandatory R1 production HA qualification
+
+target, consensus durability, fencing and
+
+independent failure domains; claims bind the
+
+measured fault envelope
+
+REL, ASS, VRF, POR
+
+Corruption protection and safe
+
+recovery
+
+Retained as detection, validated replay,
+
+quarantine, verified repair and restore
+
+obligations; immutable files alone are not a
+
+proof
+
+STO, REL, VRF
+
+Extreme throughput and
+
+deterministic latency
+
+Replaced unverified plan figures with
+
+workload-specific performance tests, admission
+
+limits, target timing and separately reported
+
+production quorum costs
+
+PER, SAF, EDG, POR
+
+ChronosGraph SRS 4.0 | 48
+
+Original or subsequent
+
+objective
+V4 disposition Main requirement families
+
+Fresh, accurate and optimized
+
+RAG
+
+Strengthened with revision-checked
+
+publication, hybrid retrieval, bounded graph
+
+work, selective reranking, provenance, claim
+
+checks and held-out quality-cost evidence
+
+ING, IDX, VEC, LEX, RAG, OPT
+
+General-purpose database
+
+beyond RAG
+
+Explicit R1 relational, JSON, key-value, graph
+
+and time-series capabilities; ordinary
+
+applications need no model provider
+
+SCP, GEN, TXN, API
+
+Financial integrity and
+
+auditability
+
+Common transactional integrity and audit are
+
+mandatory; the specialized ledger adds
+
+balanced postings, reconciliation and
+
+external-side-effect contracts when selected
+
+TXN, DOD, SEC, FIN, OPS
+
+33 Primary references
+
+References were checked on 23 October 2026. Provider capabilities and certificate status shall be revalidated when
+deployment or assurance evidence is prepared. These references support engineering corrections; they do not
+certify ChronosGraph or prove its unimplemented behavior.
+
+S01. Federal Aviation Administration, AC 20-115D, Airborne Software Development Assurance. Covers recognition
+
+of DO-178C and associated supplements within airborne approval work. Official source
+
+S02. United States National Archives, CUI Frequently Asked Questions. Covers marking responsibilities and contract
+
+or agreement direction. Official source
+
+S03. Embassy project, Embassy Book. Describes the embedded asynchronous programming framework. Official
+
+source
+
+S04. The Rust Project, The Rust Programming Language, Unsafe Rust. Describes unsafe operations and the need for
+
+sound abstractions. Official source
+
+S05. Linux man-pages project, open(2). Describes O_DIRECT semantics, alignment and limitations. Official source
+
+S06. AWS, aws-lc-rs project documentation. Describes bindings, FIPS feature behavior and module version
+
+considerations. Official source
+
+S07. NIST, Cryptographic Module Validation Program, certificate 5146. Example of a module-specific certificate and
+
+its operational scope; deployment must verify the certificate applicable to the selected build. Official source
+
+S08. NIST SP 800-88 Revision 2, Guidelines for Media Sanitization. Official source
+
+S09. Lewis and others, Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks, original research.
+
+Official source
+
+S10. pgvector project, official repository and feature documentation. Official source
+
+S11. Linux man-pages project, fsync(2). Describes file synchronization and directory-entry persistence
+
+considerations. Official source
+
+S12. PostgreSQL project, Frontend/Backend Protocol and Protocol Overview. Describes protocol 3.2, backward
+
+compatibility and negotiation. Official source
+
+S13. Malkov and Yashunin, Efficient and robust approximate nearest neighbor search using Hierarchical Navigable
+
+Small World graphs, original research. Official source
+
+S14. rustls project, library documentation and cryptographic provider configuration. Official source
+
+S15. Ongaro and Ousterhout, In Search of an Understandable Consensus Algorithm, original Raft paper. Official
+
+source
+
+S16. Kani project, Loop Unwinding tutorial. Explains bounded proof scope and assumptions. Official source
+
+S17. Railway, Volumes reference. Describes persistence, I/O specifications and replica and deployment caveats.
+
+Official source
+
+ChronosGraph SRS 4.0 | 49
+
+S18. Railway, Infrastructure as Code. Describes the current authoring model and migration from Config as Code.
+
+Official source
+
+S19. Railway, Healthchecks. Describes the HTTP port, startup readiness checks and ongoing monitoring limits.
+
+Official source
+
+S20. Google Cloud, Cloud Run container runtime contract. Describes supported images, service and worker resource
+
+behavior, networking, CPU allocation, disposable local files and shutdown. Official source
+
+S21. Google Cloud, Configure Cloud Storage volume mounts for Cloud Run services. Documents FUSE limitations
+
+and file-locking behavior. Official source
+
+S22. Google Cloud, Configure NFS volume mounts for services. Documents the no-lock NFS mounting behavior.
+
+Official source
+
+S23. Render, Persistent Disks. Documents attached disk behavior and lifecycle considerations. Official source
+
+S24. Fly.io, Fly Volumes overview. Documents independent volume storage and application replication
+
+responsibilities. Official source
+
+S25. Amazon Web Services, Use Amazon EFS volumes with Amazon ECS. Describes persistent shared-file access for
+
+supported ECS and Fargate configurations. Official source
+
+S26. Amazon Web Services, Specify Amazon EBS volume configuration at Amazon ECS deployment. Documents
+
+deletion on termination, including service-managed tasks. Official source
+
+S27. Microsoft, Use storage mounts in Azure Container Apps. Documents ephemeral storage and Azure Files
+
+persistence. Official source
+
+S28. Microsoft, Ingress in Azure Container Apps. Documents HTTP and TCP ingress configurations. Official source
+
+S29. DigitalOcean, How to Store Data in App Platform. Documents ephemeral application filesystems and external
+
+persistent-state options. Official source
+
+S30. DISA Cyber Exchange, STIG Announcements and current authoritative library. Establishes the available
+Database SRG, Application Security and Development STIG and Container Platform SRG releases; exact rule content
+
+must be captured for assessment. Official source
+
+S31. NIST SP 800-53 Revision 5, Security and Privacy Controls for Information Systems and Organizations, including
+
+published updates. Official source
+
+S32. NIST SP 800-53A Revision 5, Assessing Security and Privacy Controls in Information Systems and Organizations.
+
+Official source
+
+S33. NIST SP 800-53B, Control Baselines for Information Systems and Organizations. Official source
+
+S34. NIST SP 800-218, Secure Software Development Framework, finalized version and published update status.
+
+Official source
+
+S35. NIST SP 800-160 Volume 2 Revision 1, Developing Cyber-Resilient Systems. Official source
+
+S36. NIST Cryptographic Module Validation Program. Validation concerns the selected module and approved scope.
+
+Official source
+
+S37. Thakur and others, BEIR A Heterogeneous Benchmark for Zero-shot Evaluation of Information Retrieval
+
+Models, original research. Official source
+
+S38. Khattab and Zaharia, ColBERT Efficient and Effective Passage Search via Contextualized Late Interaction over
+
+BERT, original research. Official source
+
+S39. Edge and others, From Local to Global A Graph RAG Approach to Query-Focused Summarization, original
+
+research. Official source
+
+S40. OWASP GenAI Security Project, LLM01 Prompt Injection. Documents direct and indirect injection and the
+
+limitations of RAG as a mitigation. Official source
+
+S41. Cormack, Clarke and Buettcher, Reciprocal Rank Fusion outperforms Condorcet and individual Rank Learning
+
+Methods, original research. Official source
+
+ChronosGraph SRS 4.0 | 50
+
+34 Release traceability register
+
+The machine-readable register accompanying this text shall list every requirement identifier in document order, its
+release applicability, responsible function, verification suite, linked acceptance scenarios and evidence status. Initial
+evidence status is Specified. Implemented, tested, qualified and accepted are separate states and shall require
+recorded evidence.
+
+The R1 register shall include all default, assurance, security, supply-chain, core-bounds, HA and rollout
+requirements. AI1 requirements are mandatory when the optional module is enabled; E1 and A1 add target-specific
+obligations. No profile flag shall disable the common mandatory baseline. Every production capability shall remain
+unqualified until its applicable requirements have recorded passing evidence.
+
+ChronosGraph SRS 4.0 | 51
+

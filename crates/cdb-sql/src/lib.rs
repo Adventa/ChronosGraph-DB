@@ -1455,6 +1455,16 @@ fn run_autocommit(store: &Store, p: &Principal, stmt: Stmt) -> Result<QueryResul
     }
 }
 
+/// `Some(kind)` when `sql` is a schema-changing statement (for audit logging).
+pub fn ddl_kind(sql: &str) -> Option<&'static str> {
+    match parse(sql) {
+        Ok(Stmt::CreateTable { .. }) => Some("create table"),
+        Ok(Stmt::CreateIndex { .. }) => Some("create index"),
+        Ok(Stmt::DropTable { .. }) => Some("drop table"),
+        _ => None,
+    }
+}
+
 /// Statement metadata for prepared-statement style clients.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Description {

@@ -156,6 +156,7 @@ dependencies = [
 name = "cdb-cli"
 version = "0.1.0"
 dependencies = [
+ "cdb-audit",
  "cdb-auth",
  "cdb-codec",
  "cdb-identity",
@@ -191,6 +192,7 @@ dependencies = [
 name = "cdb-pgwire"
 version = "0.1.0"
 dependencies = [
+ "cdb-audit",
  "cdb-identity",
  "cdb-sql",
  "cdb-types",
@@ -201,6 +203,7 @@ dependencies = [
 name = "cdb-server"
 version = "0.1.0"
 dependencies = [
+ "cdb-audit",
  "cdb-identity",
  "cdb-pgwire",
  "cdb-sql",
@@ -229,6 +232,7 @@ dependencies = [
  "cdb-codec",
  "cdb-types",
  "cdb-wal",
+ "sha2 0.10.9",
 ]
 
 [[package]]

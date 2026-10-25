@@ -67,6 +67,21 @@ fn heading(line: &str) -> Option<String> {
         .then_some(number)
 }
 
+/// Keep the parsed (finer) section only when it agrees with the family table at the
+/// top level; table rows that look like headings (for example the delivery-stage
+/// table in section 31) must not move a requirement to the wrong section.
+fn fix_sections(reqs: &mut [Req]) {
+    for r in reqs {
+        let family = r.id.split('-').nth(1).unwrap_or("");
+        if let Some((_, _, expected)) = FAMILIES.iter().find(|(f, _, _)| *f == family) {
+            let top = |s: &str| s.split('.').next().unwrap_or("").to_string();
+            if top(&r.section) != top(expected) {
+                r.section = (*expected).to_string();
+            }
+        }
+    }
+}
+
 fn parse_srs(text: &str) -> Vec<Req> {
     let mut out: Vec<Req> = Vec::new();
     let mut section = String::new();
@@ -95,6 +110,62 @@ fn parse_srs(text: &str) -> Vec<Req> {
         }
     }
     out
+}
+
+/// Requirement families of SRS 4.0 as listed in its text: (family, count, SRS section).
+/// The counts total 360, matching the SRS header; `seed` registers every ID so that
+/// none is missing even before the requirement text is imported.
+const FAMILIES: [(&str, usize, &str); 37] = [
+    ("GOV", 3, "1"),
+    ("SCP", 5, "3"),
+    ("GEN", 20, "4"),
+    ("SET", 18, "5"),
+    ("ASS", 16, "6.1"),
+    ("DOD", 12, "6.2"),
+    ("SAF", 10, "6.3"),
+    ("SUP", 8, "6.4"),
+    ("ARC", 5, "8"),
+    ("ENG", 9, "9"),
+    ("DAT", 8, "10"),
+    ("TXN", 12, "11"),
+    ("STO", 12, "12"),
+    ("IDX", 7, "13"),
+    ("QRY", 6, "14"),
+    ("PGW", 6, "14"),
+    ("API", 6, "14.1"),
+    ("GRA", 6, "15"),
+    ("VEC", 7, "16"),
+    ("LEX", 2, "16"),
+    ("TIM", 7, "17"),
+    ("ING", 10, "18"),
+    ("RAG", 15, "19"),
+    ("OPT", 30, "19.4"),
+    ("SEC", 12, "20"),
+    ("CRY", 6, "21"),
+    ("DEL", 5, "21"),
+    ("REL", 10, "22"),
+    ("PER", 8, "23"),
+    ("EDG", 9, "24"),
+    ("AIR", 4, "24"),
+    ("POR", 23, "25"),
+    ("DEP", 11, "25.4"),
+    ("FIN", 9, "26"),
+    ("OPS", 10, "27"),
+    ("VRF", 8, "28"),
+    ("ROL", 5, "31"),
+];
+
+fn seed_reqs() -> Vec<Req> {
+    FAMILIES
+        .iter()
+        .flat_map(|(family, count, section)| {
+            (1..=*count).map(move |n| Req {
+                id: format!("CG-{family}-{n:03}"),
+                section: (*section).to_string(),
+                text: String::new(),
+            })
+        })
+        .collect()
 }
 
 fn load_register(path: &Path) -> Result<Vec<Value>, String> {
@@ -139,8 +210,12 @@ fn merge(existing: Vec<Value>, reqs: &[Req]) -> (Vec<Value>, Vec<String>) {
             m.insert("limitations".into(), json!(""));
             m
         });
-        entry.insert("srs_section".into(), json!(r.section));
-        entry.insert("text".into(), json!(r.text));
+        if !r.text.is_empty() {
+            entry.insert("text".into(), json!(r.text));
+        }
+        if !entry.contains_key("srs_section") || !r.section.is_empty() {
+            entry.insert("srs_section".into(), json!(r.section));
+        }
     }
     for id in by_id.keys().filter(|id| !seen.contains(*id)) {
         warnings.push(format!(
@@ -196,7 +271,8 @@ fn run(args: &[String]) -> Result<String, String> {
         [c, srs, rest @ ..] if c == "import-srs" => {
             let path = rest.first().map_or(DEFAULT_REGISTER, String::as_str);
             let text = std::fs::read_to_string(srs).map_err(|e| format!("{srs}: {e}"))?;
-            let reqs = parse_srs(&text);
+            let mut reqs = parse_srs(&text);
+            fix_sections(&mut reqs);
             if reqs.is_empty() {
                 return Err("no `CG-XXX-NNN.` requirements found in the SRS text".into());
             }
@@ -213,12 +289,26 @@ fn run(args: &[String]) -> Result<String, String> {
             out.push_str(&summary);
             Ok(out)
         }
+        [c, rest @ ..] if c == "seed" => {
+            let path = rest.first().map_or(DEFAULT_REGISTER, String::as_str);
+            let (merged, warnings) = merge(load_register(Path::new(path))?, &seed_reqs());
+            let summary = report(&merged);
+            write_register(Path::new(path), merged)?;
+            let mut out = format!("seeded all SRS requirement IDs into {path}
+");
+            for w in warnings {
+                out.push_str(&format!("warning: {w}
+"));
+            }
+            out.push_str(&summary);
+            Ok(out)
+        }
         [c, rest @ ..] if c == "report" => {
             let path = rest.first().map_or(DEFAULT_REGISTER, String::as_str);
             Ok(report(&load_register(Path::new(path))?))
         }
         _ => Err(
-            "usage: cdb-xtask import-srs <srs.txt> [register.json] | report [register.json]".into(),
+            "usage: cdb-xtask import-srs <srs.txt> [register.json] | seed [register.json] | report [register.json]".into(),
         ),
     }
 }
@@ -315,6 +405,15 @@ Table: ignored heading words
             .1
             .iter()
             .any(|w| w.contains("duplicate")));
+    }
+
+    #[test]
+    fn seed_covers_exactly_360_unique_ids() {
+        let ids: std::collections::BTreeSet<_> = seed_reqs().into_iter().map(|r| r.id).collect();
+        assert_eq!(ids.len(), EXPECTED_TOTAL);
+        assert!(
+            ids.contains("CG-ROL-005") && ids.contains("CG-OPT-030") && ids.contains("CG-POR-023")
+        );
     }
 
     #[test]

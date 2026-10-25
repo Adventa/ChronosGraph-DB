@@ -22,6 +22,7 @@ cdb-types = { path = "../cdb-types" }
 cdb-identity = { path = "../cdb-identity" }
 cdb-sql = { path = "../cdb-sql" }
 cdb-pgwire = { path = "../cdb-pgwire" }
+cdb-audit = { path = "../cdb-audit" }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rcgen = "0.14.10"
 

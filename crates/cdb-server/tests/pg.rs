@@ -266,3 +266,37 @@ fn connection_limit_and_malformed_input_do_not_hurt_the_server() {
         .is_ok());
     drop((b, c));
 }
+
+#[test]
+fn audit_log_records_logins_denials_and_schema_changes() {
+    let r = start("audit", 8);
+    assert!(connect(&r, "root", "wrong password!!").is_err());
+    {
+        let mut c = connect(&r, "root", ROOT_PW).unwrap();
+        c.batch_execute("create table t (id int primary key)")
+            .unwrap();
+        c.execute("insert into t values ($1)", &[&1i64]).unwrap();
+        c.batch_execute("drop table t").unwrap();
+    }
+    let path = std::env::temp_dir()
+        .join(format!("cdb-pg-audit-{}", std::process::id()))
+        .join("audit.log");
+    let head = cdb_audit::verify(&path).unwrap();
+    let recs = cdb_audit::read_all(&path).unwrap();
+    assert_eq!(head.count as usize, recs.len());
+    let events: Vec<(String, String, String)> = recs
+        .iter()
+        .map(|r| (r.actor.clone(), r.action.clone(), r.outcome.clone()))
+        .collect();
+    let has =
+        |a: &str, act: &str, o: &str| events.iter().any(|e| e.0 == a && e.1 == act && e.2 == o);
+    assert!(has("system", "server.start", "ok"));
+    assert!(has("root", "login", "denied"));
+    assert!(has("root", "login", "ok"));
+    assert_eq!(recs.iter().filter(|r| r.action == "ddl").count(), 2);
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(
+        !text.contains(ROOT_PW) && !text.contains("insert"),
+        "no secrets or statement text in the log"
+    );
+}

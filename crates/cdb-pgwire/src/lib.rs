@@ -7,6 +7,7 @@
 //! Every length and count read from the wire is bounded before use. The caller
 //! owns the transport (TLS, timeouts); this crate only speaks the protocol.
 
+use cdb_audit::AuditLog;
 use cdb_identity::Identity;
 use cdb_sql::{Description, Engine, QueryResult, Session, Ty, Value};
 use cdb_types::Error;
@@ -387,20 +388,44 @@ fn send_rows<S: Read + Write>(
     end
 }
 
+/// Audit hook for one connection. Recording failures are errors: callers must
+/// not proceed with the audited operation.
+struct Audit<'a> {
+    log: &'a AuditLog,
+    actor: String,
+}
+
+impl Audit<'_> {
+    /// Record schema changes before they run (fail closed).
+    fn ddl(&self, sql: &str) -> Result<(), Error> {
+        let Some(kind) = cdb_sql::ddl_kind(sql) else {
+            return Ok(());
+        };
+        self.log.record(&self.actor, "ddl", "ok", kind).map(|_| ())
+    }
+}
+
 /// Serve one authenticated-or-authenticating connection after the startup packet.
+/// Logins, failed logins and schema changes are written to `audit`; if the audit
+/// log cannot be written, the login or statement is refused.
 /// Returns when the client terminates or a protocol violation closes the connection.
 pub fn serve<S: Read + Write>(
     stream: &mut S,
     startup: &Startup,
     engine: &Engine,
     identity: &Identity<'_>,
+    audit: &AuditLog,
 ) -> io::Result<()> {
     let mut c = Conn {
         stream,
         out: Vec::new(),
     };
-    let Some(auth) = authenticate(&mut c, startup, identity)? else {
+    let Some(auth) = authenticate(&mut c, startup, identity, audit)? else {
         return Ok(());
+    };
+    let au = Audit {
+        log: audit,
+        actor: auth.username().to_string(),
     };
     let mut session = match engine.session(&auth.principal()) {
         Ok(s) => s,
@@ -410,7 +435,7 @@ pub fn serve<S: Read + Write>(
         }
     };
     for (k, v) in [
-        ("server_version", "14.0"),
+        ("server_version", "0.1.0"),
         ("server_encoding", "UTF8"),
         ("client_encoding", "UTF8"),
         ("DateStyle", "ISO, MDY"),
@@ -423,28 +448,38 @@ pub fn serve<S: Read + Write>(
     }
     let mut key = [0u8; 8];
     getrandom::fill(&mut key).map_err(|e| io::Error::other(e.to_string()))?;
-    let mut keydata = key.to_vec();
-    keydata.truncate(8);
-    c.msg(b'K', &keydata);
+    c.msg(b'K', &key);
     c.ready(false);
     c.flush()?;
-    message_loop(&mut c, &mut session)
+    message_loop(&mut c, &mut session, &au)
 }
 
 fn authenticate<S: Read + Write>(
     c: &mut Conn<'_, S>,
     startup: &Startup,
     identity: &Identity<'_>,
+    audit: &AuditLog,
 ) -> io::Result<Option<cdb_identity::Authenticated>> {
-    let fail =
-        |c: &mut Conn<'_, S>, msg: &str| -> io::Result<Option<cdb_identity::Authenticated>> {
-            c.error("FATAL", "28P01", msg);
-            c.flush()?;
-            Ok(None)
-        };
-    let mut scram = match identity.scram(&startup.user) {
+    let user = startup.user.as_str();
+    let fail = |c: &mut Conn<'_, S>,
+                msg: &str,
+                why: &str|
+     -> io::Result<Option<cdb_identity::Authenticated>> {
+        // The denial is reported to the client even if the audit write fails.
+        let _ = audit.record(user, "login", "denied", why);
+        c.error("FATAL", "28P01", msg);
+        c.flush()?;
+        Ok(None)
+    };
+    let mut scram = match identity.scram(user) {
         Ok(s) => s,
-        Err(_) => return fail(c, "password authentication failed"),
+        Err(_) => {
+            return fail(
+                c,
+                "password authentication failed",
+                "locked out or unavailable",
+            )
+        }
     };
     c.auth(10, b"SCRAM-SHA-256\0\0");
     c.flush()?;
@@ -455,7 +490,7 @@ fn authenticate<S: Read + Write>(
     }
     let mut cur = Cursor(&body);
     if cur.cstr()? != "SCRAM-SHA-256" {
-        return fail(c, "unsupported SASL mechanism");
+        return fail(c, "unsupported SASL mechanism", "unsupported mechanism");
     }
     let len = cur.i32()?;
     let data = if len < 0 {
@@ -466,7 +501,7 @@ fn authenticate<S: Read + Write>(
     cur.done()?;
     let first = std::str::from_utf8(data).map_err(|_| bad("invalid UTF-8"))?;
     let Ok(server_first) = scram.client_first(first) else {
-        return fail(c, "password authentication failed");
+        return fail(c, "password authentication failed", "bad first message");
     };
     c.auth(11, server_first.as_bytes());
     c.flush()?;
@@ -477,14 +512,23 @@ fn authenticate<S: Read + Write>(
     }
     let last = std::str::from_utf8(&body).map_err(|_| bad("invalid UTF-8"))?;
     let Ok((server_final, authenticated)) = scram.client_final(last) else {
-        return fail(c, "password authentication failed");
+        return fail(c, "password authentication failed", "invalid credentials");
     };
+    if audit.record(user, "login", "ok", "scram").is_err() {
+        c.error("FATAL", "58000", "audit log unavailable; login refused");
+        c.flush()?;
+        return Ok(None);
+    }
     c.auth(12, server_final.as_bytes());
     c.auth(0, &[]);
     Ok(Some(authenticated))
 }
 
-fn message_loop<S: Read + Write>(c: &mut Conn<'_, S>, session: &mut Session<'_>) -> io::Result<()> {
+fn message_loop<S: Read + Write>(
+    c: &mut Conn<'_, S>,
+    session: &mut Session<'_>,
+    au: &Audit<'_>,
+) -> io::Result<()> {
     let mut prepared: HashMap<String, Prepared> = HashMap::new();
     let mut portals: HashMap<String, Portal> = HashMap::new();
     let mut skip_until_sync = false;
@@ -507,11 +551,11 @@ fn message_loop<S: Read + Write>(c: &mut Conn<'_, S>, session: &mut Session<'_>)
             continue;
         }
         let outcome = match tag {
-            b'Q' => simple_query(c, session, &body),
+            b'Q' => simple_query(c, session, au, &body),
             b'P' => parse(c, session, &mut prepared, &body),
             b'B' => bind(c, &mut prepared, &mut portals, &body),
             b'D' => describe(c, session, &prepared, &portals, &body),
-            b'E' => execute(c, session, &mut portals, &body),
+            b'E' => execute(c, session, au, &mut portals, &body),
             b'C' => close(c, &mut prepared, &mut portals, &body),
             b'H' => {
                 c.flush()?;

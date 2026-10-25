@@ -16,6 +16,7 @@ cdb-codec = { path = "../cdb-codec" }
 cdb-storage = { path = "../cdb-storage" }
 cdb-sql = { path = "../cdb-sql" }
 cdb-identity = { path = "../cdb-identity" }
+cdb-audit = { path = "../cdb-audit" }
 
 [[bin]]
 name = "chronosdbctl"
