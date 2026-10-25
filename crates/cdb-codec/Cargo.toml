@@ -1,0 +1,13 @@
+[package]
+name = "cdb-codec"
+description = "Canonical order-preserving key encoding"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cdb-types = { path = "../cdb-types" }

@@ -1,0 +1,16 @@
+[package]
+name = "cdb-storage"
+description = "Durable tenant-scoped transactional store"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cdb-types = { path = "../cdb-types" }
+cdb-codec = { path = "../cdb-codec" }
+cdb-wal = { path = "../cdb-wal" }
+cdb-auth = { path = "../cdb-auth" }

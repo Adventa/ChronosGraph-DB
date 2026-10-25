@@ -1,0 +1,16 @@
+[package]
+name = "cdb-sql"
+description = "SQL subset parser and executor over cdb-storage"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cdb-types = { path = "../cdb-types" }
+cdb-codec = { path = "../cdb-codec" }
+cdb-auth = { path = "../cdb-auth" }
+cdb-storage = { path = "../cdb-storage" }
