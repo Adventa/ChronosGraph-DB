@@ -22,6 +22,8 @@ pub enum Model {
     Graph = 4,
     /// Time-series sample.
     Temporal = 5,
+    /// Secondary-index entry.
+    Index = 6,
 }
 
 impl Model {
@@ -32,6 +34,7 @@ impl Model {
             3 => Ok(Model::KeyValue),
             4 => Ok(Model::Graph),
             5 => Ok(Model::Temporal),
+            6 => Ok(Model::Index),
             _ => Err(Error::InvalidEncoding("unknown model tag")),
         }
     }

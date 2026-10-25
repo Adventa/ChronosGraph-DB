@@ -1,81 +1,146 @@
-//! `chronosdbctl`: local key-value administration tool.
+//! `chronosdbctl`: local administration and query tool.
 //!
-//! DEVELOPMENT ONLY: the tenant is taken from the command line, which is not
-//! authentication. A real deployment derives the principal from an authenticated
-//! connection (CG-DOD-004); that path does not exist yet.
+//! Passwords are never taken from the command line:
+//!   CHRONOSDB_PASSWORD      password of `--user`
+//!   CHRONOSDB_NEW_PASSWORD  password of a user being created
+//!
+//! `--dev-tenant N` skips authentication and is for local development only.
 
 use cdb_auth::Principal;
-use cdb_codec::Model;
-use cdb_sql::Engine;
+use cdb_identity::{Authenticated, Identity};
+use cdb_sql::{Engine, Value};
 use cdb_types::TenantId;
 use std::path::Path;
 use std::process::ExitCode;
 
-const USAGE: &str =
-    "usage: chronosdbctl <data-dir> <tenant-id> put <id> <value> | get <id> | del <id> | checkpoint | sql <statement>";
+const USAGE: &str = "usage:
+  chronosdbctl <dir> init-admin <user> <tenant>
+  chronosdbctl <dir> (--user <name> | --dev-tenant <id>) <command>
+commands:
+  sql \"<statement>\" [param ...]   ($1, $2 ... ; integers, true/false, null, else text)
+  user-add <name> <tenant> [--admin]   (admin only)
+  user-del <name>                      (admin only)
+  checkpoint                           (admin only)";
+
+fn env_secret(name: &str) -> Result<String, String> {
+    std::env::var(name).map_err(|_| format!("set {name} in the environment"))
+}
+
+fn parse_param(s: &str) -> Value {
+    if let Ok(i) = s.parse::<i64>() {
+        Value::Int(i)
+    } else {
+        match s {
+            "true" => Value::Bool(true),
+            "false" => Value::Bool(false),
+            "null" => Value::Null,
+            _ => Value::Text(s.to_string()),
+        }
+    }
+}
+
+fn render(r: &cdb_sql::QueryResult) -> String {
+    if r.columns.is_empty() {
+        return format!("OK, {} row(s) affected", r.affected);
+    }
+    let mut out = r.columns.join("\t");
+    for row in &r.rows {
+        let cells: Vec<String> = row.iter().map(ToString::to_string).collect();
+        out.push('\n');
+        out.push_str(&cells.join("\t"));
+    }
+    out
+}
+
+struct Caller {
+    principal: Principal,
+    auth: Option<Authenticated>,
+}
+
+impl Caller {
+    fn require_admin(&self) -> Result<&Authenticated, String> {
+        match &self.auth {
+            Some(a) if a.is_admin() => Ok(a),
+            _ => Err("administrator privileges required".into()),
+        }
+    }
+}
 
 fn run(args: &[String]) -> Result<String, String> {
-    let [dir, tenant, cmd, rest @ ..] = args else {
+    let e = |e: cdb_types::Error| e.to_string();
+    let [dir, rest @ ..] = args else {
         return Err(USAGE.into());
     };
-    let tenant: u64 = tenant
-        .parse()
-        .map_err(|_| "tenant-id must be an integer".to_string())?;
-    let principal = Principal::new(TenantId(tenant));
-    let engine = Engine::open(Path::new(dir)).map_err(|e| e.to_string())?;
-    let store = engine.store();
-    let parse_id = |s: &String| {
-        s.parse::<u64>()
-            .map_err(|_| "id must be an integer".to_string())
+    let engine = Engine::open(Path::new(dir)).map_err(e)?;
+    let identity = Identity::new(engine.store());
+
+    let (caller, cmd): (Caller, &[String]) = match rest {
+        [c, user, tenant] if c == "init-admin" => {
+            let tenant: u64 = tenant.parse().map_err(|_| "tenant must be an integer")?;
+            identity
+                .bootstrap_admin(user, &env_secret("CHRONOSDB_NEW_PASSWORD")?, tenant)
+                .map_err(e)?;
+            return Ok(format!("administrator {user} created for tenant {tenant}"));
+        }
+        [flag, user, cmd @ ..] if flag == "--user" => {
+            let auth = identity
+                .authenticate(user, &env_secret("CHRONOSDB_PASSWORD")?)
+                .map_err(e)?;
+            (
+                Caller {
+                    principal: auth.principal(),
+                    auth: Some(auth),
+                },
+                cmd,
+            )
+        }
+        [flag, tenant, cmd @ ..] if flag == "--dev-tenant" => {
+            let tenant: u64 = tenant.parse().map_err(|_| "tenant must be an integer")?;
+            eprintln!("warning: --dev-tenant is unauthenticated and for development only");
+            (
+                Caller {
+                    principal: Principal::new(TenantId(tenant)),
+                    auth: None,
+                },
+                cmd,
+            )
+        }
+        _ => return Err(USAGE.into()),
     };
-    match (cmd.as_str(), rest) {
-        ("put", [id, value]) => {
-            let id = parse_id(id)?;
-            let (_, seq) = store
-                .transact(&principal, |tx| {
-                    tx.put(Model::KeyValue, id, value.as_bytes())
-                })
-                .map_err(|e| e.to_string())?;
-            Ok(format!("committed at sequence {}", seq.0))
-        }
-        ("get", [id]) => {
-            let snap = store.snapshot(&principal).map_err(|e| e.to_string())?;
-            match snap
-                .get(Model::KeyValue, parse_id(id)?)
-                .map_err(|e| e.to_string())?
-            {
-                Some(v) => Ok(String::from_utf8_lossy(&v).into_owned()),
-                None => Err("not found".into()),
-            }
-        }
-        ("sql", [stmt]) => {
+
+    match cmd {
+        [c, stmt, params @ ..] if c == "sql" => {
+            let params: Vec<Value> = params.iter().map(|p| parse_param(p)).collect();
             let r = engine
-                .execute(&principal, stmt)
-                .map_err(|e| e.to_string())?;
-            if r.columns.is_empty() {
-                return Ok(format!("OK, {} row(s) affected", r.affected));
-            }
-            let mut out = r.columns.join("	");
-            for row in &r.rows {
-                let cells: Vec<String> = row.iter().map(ToString::to_string).collect();
-                out.push_str(&format!(
-                    "
-{}",
-                    cells.join("	")
-                ));
-            }
-            Ok(out)
+                .execute_with(&caller.principal, stmt, &params)
+                .map_err(e)?;
+            Ok(render(&r))
         }
-        ("checkpoint", []) => {
-            let seq = store.checkpoint().map_err(|e| e.to_string())?;
+        [c, name, tenant, flags @ ..] if c == "user-add" => {
+            let admin = caller.require_admin()?;
+            let tenant: u64 = tenant.parse().map_err(|_| "tenant must be an integer")?;
+            let make_admin = flags.iter().any(|f| f == "--admin");
+            identity
+                .create_user(
+                    admin,
+                    name,
+                    &env_secret("CHRONOSDB_NEW_PASSWORD")?,
+                    tenant,
+                    make_admin,
+                )
+                .map_err(e)?;
+            Ok(format!("user {name} created"))
+        }
+        [c, name] if c == "user-del" => {
+            identity
+                .delete_user(caller.require_admin()?, name)
+                .map_err(e)?;
+            Ok(format!("user {name} deleted"))
+        }
+        [c] if c == "checkpoint" => {
+            caller.require_admin()?;
+            let seq = engine.store().checkpoint().map_err(e)?;
             Ok(format!("checkpoint at sequence {}", seq.0))
-        }
-        ("del", [id]) => {
-            let id = parse_id(id)?;
-            let (_, seq) = store
-                .transact(&principal, |tx| tx.delete(Model::KeyValue, id))
-                .map_err(|e| e.to_string())?;
-            Ok(format!("committed at sequence {}", seq.0))
         }
         _ => Err(USAGE.into()),
     }

@@ -1,0 +1,20 @@
+[package]
+name = "cdb-identity"
+description = "Password authentication and user administration"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+cdb-types = { path = "../cdb-types" }
+cdb-auth = { path = "../cdb-auth" }
+cdb-codec = { path = "../cdb-codec" }
+cdb-storage = { path = "../cdb-storage" }
+pbkdf2 = "0.12.2"
+sha2 = "0.10.9"
+subtle = "2.6.1"
+getrandom = "0.3.4"

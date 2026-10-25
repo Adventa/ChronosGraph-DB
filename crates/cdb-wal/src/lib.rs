@@ -99,24 +99,157 @@ fn valid_frame_after(log: &[u8], from: usize) -> bool {
     (from.saturating_add(1)..log.len()).any(|off| log.get(off..).and_then(parse_frame).is_some())
 }
 
+/// File operations the WAL needs. Implemented for [`File`]; tests substitute
+/// [`FaultyFile`] to inject write and sync failures.
+pub trait WalFile: Send {
+    /// Read the entire file from the start.
+    fn read_all(&mut self) -> std::io::Result<Vec<u8>>;
+    /// Write all bytes at the current position.
+    fn write_all(&mut self, buf: &[u8]) -> std::io::Result<()>;
+    /// Flush file data to stable storage.
+    fn sync_data(&mut self) -> std::io::Result<()>;
+    /// Flush data and metadata to stable storage.
+    fn sync_all(&mut self) -> std::io::Result<()>;
+    /// Truncate or extend to `len` bytes.
+    fn set_len(&mut self, len: u64) -> std::io::Result<()>;
+    /// Move the write position to absolute offset `pos`.
+    fn seek_to(&mut self, pos: u64) -> std::io::Result<()>;
+}
+
+impl WalFile for File {
+    fn read_all(&mut self) -> std::io::Result<Vec<u8>> {
+        self.seek(SeekFrom::Start(0))?;
+        let mut v = Vec::new();
+        self.read_to_end(&mut v)?;
+        Ok(v)
+    }
+    fn write_all(&mut self, buf: &[u8]) -> std::io::Result<()> {
+        Write::write_all(self, buf)
+    }
+    fn sync_data(&mut self) -> std::io::Result<()> {
+        File::sync_data(self)
+    }
+    fn sync_all(&mut self) -> std::io::Result<()> {
+        File::sync_all(self)
+    }
+    fn set_len(&mut self, len: u64) -> std::io::Result<()> {
+        File::set_len(self, len)
+    }
+    fn seek_to(&mut self, pos: u64) -> std::io::Result<()> {
+        self.seek(SeekFrom::Start(pos)).map(|_| ())
+    }
+}
+
+/// Faults a [`FaultyFile`] should inject; shared so a test can change it while the WAL runs.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct FaultPlan {
+    /// Fail every `sync_data`/`sync_all`.
+    pub fail_sync: bool,
+    /// Fail every write without writing anything.
+    pub fail_write: bool,
+    /// Write only this many bytes of the next write, then fail (torn write).
+    pub short_write: Option<usize>,
+}
+
+/// Handle to a [`FaultPlan`].
+pub type FaultHandle = std::sync::Arc<std::sync::Mutex<FaultPlan>>;
+
+/// A real file with injectable failures (test support).
+pub struct FaultyFile {
+    inner: File,
+    plan: FaultHandle,
+}
+
+impl FaultyFile {
+    /// Wrap `inner`; returns the file and the handle controlling its faults.
+    pub fn new(inner: File) -> (FaultyFile, FaultHandle) {
+        let plan = FaultHandle::default();
+        (
+            FaultyFile {
+                inner,
+                plan: plan.clone(),
+            },
+            plan,
+        )
+    }
+
+    fn plan(&self) -> FaultPlan {
+        self.plan.lock().map(|p| *p).unwrap_or_default()
+    }
+}
+
+fn injected(what: &str) -> std::io::Error {
+    std::io::Error::other(format!("injected {what} failure"))
+}
+
+impl WalFile for FaultyFile {
+    fn read_all(&mut self) -> std::io::Result<Vec<u8>> {
+        self.inner.read_all()
+    }
+    fn write_all(&mut self, buf: &[u8]) -> std::io::Result<()> {
+        let plan = self.plan();
+        if plan.fail_write {
+            return Err(injected("write"));
+        }
+        if let Some(n) = plan.short_write {
+            if let Ok(mut p) = self.plan.lock() {
+                p.short_write = None;
+            }
+            let part = buf.get(..n.min(buf.len())).unwrap_or_default();
+            WalFile::write_all(&mut self.inner, part)?;
+            return Err(injected("short write"));
+        }
+        WalFile::write_all(&mut self.inner, buf)
+    }
+    fn sync_data(&mut self) -> std::io::Result<()> {
+        if self.plan().fail_sync {
+            return Err(injected("sync"));
+        }
+        WalFile::sync_data(&mut self.inner)
+    }
+    fn sync_all(&mut self) -> std::io::Result<()> {
+        if self.plan().fail_sync {
+            return Err(injected("sync"));
+        }
+        WalFile::sync_all(&mut self.inner)
+    }
+    fn set_len(&mut self, len: u64) -> std::io::Result<()> {
+        WalFile::set_len(&mut self.inner, len)
+    }
+    fn seek_to(&mut self, pos: u64) -> std::io::Result<()> {
+        self.inner.seek_to(pos)
+    }
+}
+
 /// A file-backed WAL.
-#[derive(Debug)]
 pub struct FileWal {
-    file: File,
+    file: Box<dyn WalFile>,
     poisoned: bool,
+}
+
+impl std::fmt::Debug for FileWal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FileWal")
+            .field("poisoned", &self.poisoned)
+            .finish_non_exhaustive()
+    }
 }
 
 impl FileWal {
     /// Open or create the log at `path`, returning all recovered payloads.
     pub fn open(path: &Path) -> Result<(FileWal, Vec<Vec<u8>>)> {
-        let mut file = OpenOptions::new()
+        let file = OpenOptions::new()
             .read(true)
             .write(true)
             .create(true)
             .truncate(false)
             .open(path)?;
-        let mut bytes = Vec::new();
-        file.read_to_end(&mut bytes)?;
+        Self::open_file(Box::new(file))
+    }
+
+    /// Recover from an already opened log file (used to inject faults in tests).
+    pub fn open_file(mut file: Box<dyn WalFile>) -> Result<(FileWal, Vec<Vec<u8>>)> {
+        let bytes = file.read_all()?;
         let s = scan(&bytes);
         if s.tail_invalid {
             if valid_frame_after(&bytes, s.valid_len) {
@@ -126,7 +259,7 @@ impl FileWal {
             file.sync_all()?;
         }
         let records = s.records.iter().map(|r| r.to_vec()).collect();
-        file.seek(SeekFrom::Start(s.valid_len as u64))?;
+        file.seek_to(s.valid_len as u64)?;
         Ok((
             FileWal {
                 file,
@@ -144,7 +277,7 @@ impl FileWal {
         let res = self
             .file
             .set_len(0)
-            .and_then(|()| self.file.seek(SeekFrom::Start(0)).map(|_| ()))
+            .and_then(|()| self.file.seek_to(0))
             .and_then(|()| self.file.sync_all());
         if let Err(e) = res {
             self.poisoned = true;
@@ -266,7 +399,7 @@ mod tests {
             w.append(b"two").unwrap();
         }
         let mut f = OpenOptions::new().append(true).open(&path).unwrap();
-        f.write_all(&[9, 0, 0, 0, 1, 2, 3]).unwrap();
+        Write::write_all(&mut f, &[9, 0, 0, 0, 1, 2, 3]).unwrap();
         drop(f);
         let (mut w, recovered) = FileWal::open(&path).unwrap();
         assert_eq!(recovered, vec![b"one".to_vec(), b"two".to_vec()]);
@@ -297,5 +430,73 @@ mod tests {
             bytes,
             "file must be untouched"
         );
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+mod fault_tests {
+    use super::*;
+
+    fn faulty(name: &str) -> (std::path::PathBuf, Box<dyn WalFile>, FaultHandle) {
+        let dir = std::env::temp_dir().join(format!("cdb-wal-fault-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("wal.log");
+        let _ = std::fs::remove_file(&path);
+        let f = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(&path)
+            .unwrap();
+        let (ff, h) = FaultyFile::new(f);
+        (path, Box::new(ff), h)
+    }
+
+    #[test]
+    fn sync_failure_poisons_and_is_never_retried() {
+        let (path, f, h) = faulty("sync");
+        let (mut w, _) = FileWal::open_file(f).unwrap();
+        w.append(b"ok").unwrap();
+        h.lock().unwrap().fail_sync = true;
+        assert!(w.append(b"unacked").is_err());
+        h.lock().unwrap().fail_sync = false;
+        assert!(
+            w.append(b"after").is_err(),
+            "poisoned: no retry even if the disk recovers"
+        );
+        assert!(w.reset().is_err());
+        // The unacknowledged record may or may not be present, but there is never a gap.
+        let (_, recs) = FileWal::open(&path).unwrap();
+        assert!(recs == vec![b"ok".to_vec()] || recs == vec![b"ok".to_vec(), b"unacked".to_vec()]);
+    }
+
+    #[test]
+    fn torn_write_is_truncated_on_recovery() {
+        let (path, f, h) = faulty("torn");
+        let (mut w, _) = FileWal::open_file(f).unwrap();
+        w.append(b"first").unwrap();
+        h.lock().unwrap().short_write = Some(11);
+        assert!(w.append(b"second record").is_err());
+        drop(w);
+        let (mut w, recs) = FileWal::open(&path).unwrap();
+        assert_eq!(recs, vec![b"first".to_vec()]);
+        w.append(b"third").unwrap();
+        drop(w);
+        let (_, recs) = FileWal::open(&path).unwrap();
+        assert_eq!(recs, vec![b"first".to_vec(), b"third".to_vec()]);
+    }
+
+    #[test]
+    fn write_failure_leaves_log_intact() {
+        let (path, f, h) = faulty("write");
+        let (mut w, _) = FileWal::open_file(f).unwrap();
+        w.append(b"keep").unwrap();
+        h.lock().unwrap().fail_write = true;
+        assert!(w.append(b"nope").is_err());
+        drop(w);
+        let (_, recs) = FileWal::open(&path).unwrap();
+        assert_eq!(recs, vec![b"keep".to_vec()]);
     }
 }

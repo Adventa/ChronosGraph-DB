@@ -19,7 +19,8 @@ use cdb_types::{CommitSeq, Error, Result};
 use cdb_wal::{FileWal, MAX_PAYLOAD};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, TryLockError};
+use std::time::{Duration, Instant};
 
 mod checkpoint;
 
@@ -136,6 +137,15 @@ fn decode_record(payload: &[u8]) -> Result<(u64, Vec<(RawKey, Option<Vec<u8>>)>)
 impl Store {
     /// Open (creating if needed) the store in `dir`, replaying its WAL.
     pub fn open(dir: &Path) -> Result<Store> {
+        Self::open_impl(dir, None)
+    }
+
+    /// Open with a caller-supplied WAL file (fault-injection tests).
+    pub fn open_with_wal_file(dir: &Path, file: Box<dyn cdb_wal::WalFile>) -> Result<Store> {
+        Self::open_impl(dir, Some(file))
+    }
+
+    fn open_impl(dir: &Path, wal_file: Option<Box<dyn cdb_wal::WalFile>>) -> Result<Store> {
         std::fs::create_dir_all(dir)?;
         checkpoint::remove_stale_tmp(dir)?;
         let mut data: BTreeMap<RawKey, Versions> = BTreeMap::new();
@@ -147,7 +157,10 @@ impl Store {
             seq = ckpt_seq;
         }
         let ckpt_seq = seq;
-        let (wal, records) = FileWal::open(&dir.join("wal.log"))?;
+        let (wal, records) = match wal_file {
+            Some(file) => FileWal::open_file(file)?,
+            None => FileWal::open(&dir.join("wal.log"))?,
+        };
         for rec in &records {
             let (rseq, ops) = decode_record(rec)?;
             // Already contained in the checkpoint (crash before WAL reset).
@@ -235,21 +248,111 @@ impl Store {
         };
         let result = f(&mut tx)?;
         let writes = tx.writes;
-        if writes.is_empty() {
-            return Ok((result, CommitSeq(guard.seq)));
-        }
-        let next = guard
-            .seq
-            .checked_add(1)
-            .ok_or(Error::Limit("commit sequence exhausted"))?;
-        let record = encode_record(next, &writes)?;
-        guard.wal.append(&record)?;
-        for (k, v) in writes {
-            guard.data.entry(k).or_default().push((next, v));
-        }
-        guard.seq = next;
-        Ok((result, CommitSeq(next)))
+        let seq = commit_writes(&mut guard, writes)?;
+        Ok((result, seq))
     }
+
+    /// Start an interactive transaction holding the store-wide write gate.
+    ///
+    /// Waits at most `wait` for the gate. The transaction must finish within
+    /// [`MAX_TX_AGE`] or its next operation fails and it is aborted by drop.
+    /// While it is open, all other writers and snapshot reads block (known gap:
+    /// there is no background reaper for an idle client).
+    pub fn begin(&self, p: &Principal, wait: Duration) -> Result<Transaction<'_>> {
+        let deadline = Instant::now() + wait;
+        let guard = loop {
+            match self.inner.try_lock() {
+                Ok(g) => break g,
+                Err(TryLockError::Poisoned(_)) => {
+                    return Err(Error::Corruption("store state poisoned by panic"))
+                }
+                Err(TryLockError::WouldBlock) => {
+                    if Instant::now() >= deadline {
+                        return Err(Error::Limit("timed out waiting for the write gate"));
+                    }
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+            }
+        };
+        Ok(Transaction {
+            seq: guard.seq,
+            guard,
+            principal: *p,
+            writes: BTreeMap::new(),
+            started: Instant::now(),
+        })
+    }
+}
+
+/// Maximum lifetime of an interactive [`Transaction`].
+pub const MAX_TX_AGE: Duration = Duration::from_secs(30);
+
+/// Durably append `writes` as one record and publish them.
+fn commit_writes(
+    guard: &mut Inner,
+    writes: BTreeMap<RawKey, Option<Vec<u8>>>,
+) -> Result<CommitSeq> {
+    if writes.is_empty() {
+        return Ok(CommitSeq(guard.seq));
+    }
+    let next = guard
+        .seq
+        .checked_add(1)
+        .ok_or(Error::Limit("commit sequence exhausted"))?;
+    let record = encode_record(next, &writes)?;
+    guard.wal.append(&record)?;
+    for (k, v) in writes {
+        guard.data.entry(k).or_default().push((next, v));
+    }
+    guard.seq = next;
+    Ok(CommitSeq(next))
+}
+
+/// An interactive read-write transaction holding the write gate (see [`Store::begin`]).
+pub struct Transaction<'a> {
+    guard: MutexGuard<'a, Inner>,
+    principal: Principal,
+    seq: u64,
+    writes: BTreeMap<RawKey, Option<Vec<u8>>>,
+    started: Instant,
+}
+
+impl Transaction<'_> {
+    fn check_age(&self) -> Result<()> {
+        if self.started.elapsed() > MAX_TX_AGE {
+            return Err(Error::Limit("transaction exceeded its maximum lifetime"));
+        }
+        Ok(())
+    }
+
+    /// Run one operation. If `f` fails, its writes are discarded but earlier
+    /// operations of this transaction are kept.
+    pub fn with<R>(&mut self, f: impl FnOnce(&mut Tx<'_>) -> Result<R>) -> Result<R> {
+        self.check_age()?;
+        let backup = self.writes.clone();
+        let mut tx = Tx {
+            data: &self.guard.data,
+            seq: self.seq,
+            principal: self.principal,
+            writes: std::mem::take(&mut self.writes),
+        };
+        let r = f(&mut tx);
+        self.writes = tx.writes;
+        if r.is_err() {
+            self.writes = backup;
+        }
+        r
+    }
+
+    /// Make all writes durable atomically and release the gate.
+    pub fn commit(mut self) -> Result<CommitSeq> {
+        self.check_age()?;
+        let writes = std::mem::take(&mut self.writes);
+        commit_writes(&mut self.guard, writes)
+    }
+
+    /// Discard all writes and release the gate (dropping does the same).
+    pub fn rollback(self) {}
 }
 
 /// Maximum rows a single scan may materialize.
@@ -669,5 +772,134 @@ mod checkpoint_tests {
         let s = Store::open(&d).unwrap();
         assert_eq!(s.committed().unwrap(), CommitSeq(50));
         assert_eq!(get(&s, 1), Some(49u64.to_le_bytes().to_vec()));
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+mod fault_tests {
+    use super::*;
+    use cdb_types::TenantId;
+    use cdb_wal::FaultyFile;
+
+    #[test]
+    fn failed_sync_leaves_memory_unchanged_and_blocks_further_writes() {
+        let d = std::env::temp_dir().join(format!("cdb-store-fault-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(d.join("wal.log"))
+            .unwrap();
+        let (ff, plan) = FaultyFile::new(file);
+        let s = Store::open_with_wal_file(&d, Box::new(ff)).unwrap();
+        let me = Principal::new(TenantId(1));
+        s.transact(&me, |tx| tx.put(Model::KeyValue, 1, b"durable"))
+            .unwrap();
+
+        plan.lock().unwrap().fail_sync = true;
+        let r = s.transact(&me, |tx| tx.put(Model::KeyValue, 1, b"unacked"));
+        assert!(matches!(r, Err(Error::Io(_))));
+        plan.lock().unwrap().fail_sync = false;
+
+        // Not published: readers still see the last acknowledged value.
+        assert_eq!(s.committed().unwrap(), CommitSeq(1));
+        assert_eq!(
+            s.snapshot(&me).unwrap().get(Model::KeyValue, 1).unwrap(),
+            Some(b"durable".to_vec())
+        );
+        // The store refuses writes until reopened, even though the disk recovered.
+        assert!(s
+            .transact(&me, |tx| tx.put(Model::KeyValue, 2, b"x"))
+            .is_err());
+        drop(s);
+
+        // After reopen the unacknowledged commit may have survived; nothing else may differ.
+        let s = Store::open(&d).unwrap();
+        let v = s
+            .snapshot(&me)
+            .unwrap()
+            .get(Model::KeyValue, 1)
+            .unwrap()
+            .unwrap();
+        assert!(v == b"durable" || v == b"unacked");
+        assert_eq!(
+            s.snapshot(&me).unwrap().get(Model::KeyValue, 2).unwrap(),
+            None
+        );
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::indexing_slicing)]
+mod interactive_tests {
+    use super::*;
+    use cdb_types::TenantId;
+
+    fn open(name: &str) -> Store {
+        let d = std::env::temp_dir().join(format!("cdb-itx-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        Store::open(&d).unwrap()
+    }
+
+    fn me() -> Principal {
+        Principal::new(TenantId(1))
+    }
+
+    #[test]
+    fn multi_operation_commit_is_atomic_and_visible_after() {
+        let s = open("commit");
+        let mut t = s.begin(&me(), Duration::from_secs(1)).unwrap();
+        t.with(|tx| tx.put(Model::KeyValue, 1, b"a")).unwrap();
+        let seen = t.with(|tx| Ok(tx.get(Model::KeyValue, 1))).unwrap();
+        assert_eq!(seen, Some(b"a".to_vec()));
+        t.with(|tx| tx.put(Model::KeyValue, 2, b"b")).unwrap();
+        assert_eq!(t.commit().unwrap(), CommitSeq(1));
+        let snap = s.snapshot(&me()).unwrap();
+        assert_eq!(snap.get(Model::KeyValue, 2).unwrap(), Some(b"b".to_vec()));
+    }
+
+    #[test]
+    fn rollback_and_drop_discard_everything() {
+        let s = open("rollback");
+        let mut t = s.begin(&me(), Duration::from_secs(1)).unwrap();
+        t.with(|tx| tx.put(Model::KeyValue, 1, b"a")).unwrap();
+        t.rollback();
+        let mut t = s.begin(&me(), Duration::from_secs(1)).unwrap();
+        t.with(|tx| tx.put(Model::KeyValue, 1, b"a")).unwrap();
+        drop(t);
+        assert_eq!(s.committed().unwrap(), CommitSeq(0));
+    }
+
+    #[test]
+    fn failed_operation_keeps_earlier_operations() {
+        let s = open("partial");
+        let mut t = s.begin(&me(), Duration::from_secs(1)).unwrap();
+        t.with(|tx| tx.put(Model::KeyValue, 1, b"keep")).unwrap();
+        let r: Result<()> = t.with(|tx| {
+            tx.put(Model::KeyValue, 2, b"discard")?;
+            Err(Error::Unsupported("boom"))
+        });
+        assert!(r.is_err());
+        t.commit().unwrap();
+        let snap = s.snapshot(&me()).unwrap();
+        assert_eq!(
+            snap.get(Model::KeyValue, 1).unwrap(),
+            Some(b"keep".to_vec())
+        );
+        assert_eq!(snap.get(Model::KeyValue, 2).unwrap(), None);
+    }
+
+    #[test]
+    fn waiting_for_the_gate_is_bounded() {
+        let s = open("wait");
+        let _held = s.begin(&me(), Duration::from_secs(1)).unwrap();
+        let start = Instant::now();
+        let r = s.begin(&me(), Duration::from_millis(50));
+        assert!(matches!(r, Err(Error::Limit(_))));
+        assert!(start.elapsed() < Duration::from_secs(5));
     }
 }
